@@ -1,0 +1,37 @@
+{
+  "skills": {
+    "agent-browser": {
+      "commit": "6b86f23e8e453a7a4cc1a773824f32f628812881",
+      "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
+      "installMode": "copy",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
+    "clerk-backend-api": {
+      "commit": "0a5a49e6fe3d57c34d307a17e0f711ccd63fb409",
+      "computedHash": "9ee9a2c33cc481b01e89b1b91b4b6d210b207927353d87d6858dc96f39a23527",
+      "installMode": "copy",
+      "skillPath": "skills/clerk-backend-api/SKILL.md",
+      "source": "clerk/skills",
+      "sourceType": "github"
+    },
+    "database-architect": {
+      "commit": "27a9346ce806aff20f88e620f2a709881c18f90f",
+      "computedHash": "eeffb6d3cf88618f77fc1898855576a4b0b15b6471e8b8df8de11ae8ce40a16b",
+      "installMode": "copy",
+      "skillPath": "skills/database-architect/SKILL.md",
+      "source": "rmyndharis/antigravity-skills",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "installMode": "copy",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
