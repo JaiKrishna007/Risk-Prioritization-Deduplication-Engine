@@ -1,0 +1,59 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: risk-engine-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: risk-engine-backend
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+      DATABASE_NAME: risk_engine
+      CORS_ORIGINS: '["http://localhost:3000"]'
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./fallback_data:/app/fallback_data:ro
+      - ./sample_scans:/app/sample_scans:ro
+    depends_on:
+      mongo:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    container_name: risk-engine-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  juice-shop:
+    image: bkimminich/juice-shop
+    container_name: risk-engine-juice-shop
+    profiles: ["demo-target"]
+    ports:
+      - "3001:3000"
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
