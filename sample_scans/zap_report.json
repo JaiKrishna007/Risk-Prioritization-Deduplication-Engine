@@ -1,0 +1,120 @@
+{
+  "@programName": "OWASP ZAP",
+  "@version": "2.15.0",
+  "@generated": "2024-12-01T10:00:00Z",
+  "site": [
+    {
+      "@name": "http://host.docker.internal:3000",
+      "@host": "host.docker.internal",
+      "@port": "3000",
+      "@ssl": "false",
+      "alerts": [
+        {
+          "pluginid": "40018",
+          "alertRef": "40018",
+          "alert": "SQL Injection - SQLite",
+          "name": "SQL Injection - SQLite",
+          "riskcode": "3",
+          "confidence": "3",
+          "riskdesc": "High (High)",
+          "desc": "<p>SQL injection may be possible via the search query parameter.</p>",
+          "cweid": "89",
+          "wascid": "19",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/rest/products/search?q=apple",
+              "method": "GET",
+              "param": "q",
+              "attack": "' OR '1'='1",
+              "evidence": "SQLITE_ERROR: near \"'\": syntax error"
+            }
+          ]
+        },
+        {
+          "pluginid": "40012",
+          "alertRef": "40012",
+          "alert": "Cross Site Scripting (Reflected)",
+          "name": "Cross Site Scripting (Reflected)",
+          "riskcode": "3",
+          "confidence": "2",
+          "riskdesc": "High (Medium)",
+          "desc": "<p>Reflected Cross-Site Scripting occurs when user input is echoed in the response without sanitization.</p>",
+          "cweid": "-1",
+          "wascid": "8",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/api/users/42/profile?name=test",
+              "method": "GET",
+              "param": "name",
+              "attack": "<script>alert(1)</script>",
+              "evidence": "<script>alert(1)</script>"
+            }
+          ]
+        },
+        {
+          "pluginid": "10020",
+          "alertRef": "10020",
+          "alert": "Missing Anti-clickjacking Header",
+          "name": "Missing Anti-clickjacking Header",
+          "riskcode": "2",
+          "confidence": "2",
+          "riskdesc": "Medium (Medium)",
+          "desc": "<p>The response does not include either Content-Security-Policy with 'frame-ancestors' directive or X-Frame-Options to protect against Clickjacking.</p>",
+          "cweid": "1021",
+          "wascid": "15",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/rest/user/login",
+              "method": "GET",
+              "param": "X-Frame-Options",
+              "attack": "",
+              "evidence": "X-Frame-Options header missing in HTTP response"
+            }
+          ]
+        },
+        {
+          "pluginid": "10096",
+          "alertRef": "10096",
+          "alert": "Timestamp Disclosure - Unix",
+          "name": "Timestamp Disclosure - Unix",
+          "riskcode": "1",
+          "confidence": "1",
+          "riskdesc": "Low (Low)",
+          "desc": "<p>A timestamp was disclosed by the application/web server - Unix.</p>",
+          "cweid": "200",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/assets/public/main.js?v=1",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            }
+          ]
+        },
+        {
+          "pluginid": "10027",
+          "alertRef": "10027",
+          "alert": "Information Disclosure - Suspicious Comments",
+          "name": "Information Disclosure - Suspicious Comments",
+          "riskcode": "0",
+          "confidence": "Low",
+          "riskdesc": "Informational (Low)",
+          "desc": "<p>The response appears to contain suspicious comments which may help an attacker.</p>",
+          "cweid": "200",
+          "wascid": "13",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/main.js",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Semgrep",
+          "semanticVersion": "1.95.0",
+          "rules": [
+            {
+              "id": "javascript.express.security.audit.sqli.node-postgres-sqli",
+              "name": "javascript.express.security.audit.sqli.node-postgres-sqli",
+              "shortDescription": {
+                "text": "Unsanitized user input in SQL query"
+              },
+              "fullDescription": {
+                "text": "Detected string concatenation with user-controlled input in a SQL query, which may allow SQL injection."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "cwe": [
+                  "CWE-89: Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')"
+                ],
+                "security-severity": "8.8",
+                "metadata": {
+                  "confidence": "HIGH"
+                },
+                "tags": ["security", "CWE-89"]
+              }
+            },
+            {
+              "id": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal",
+              "name": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal",
+              "shortDescription": {
+                "text": "Potential path traversal in path.resolve"
+              },
+              "fullDescription": {
+                "text": "User-controlled input passed to path.resolve() may allow reading arbitrary files from the filesystem."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "cwe": [
+                  "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')"
+                ],
+                "security-severity": "6.5",
+                "metadata": {
+                  "confidence": "MEDIUM"
+                },
+                "tags": ["security", "CWE-22"]
+              }
+            },
+            {
+              "id": "javascript.lang.security.audit.detect-non-literal-regexp",
+              "name": "javascript.lang.security.audit.detect-non-literal-regexp",
+              "shortDescription": {
+                "text": "Non-literal RegExp constructor argument"
+              },
+              "fullDescription": {
+                "text": "RegExp() called with a non-literal argument might allow ReDoS if the pattern is user-controlled."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "properties": {
+                "cwe": [
+                  "CWE-1333: Inefficient Regular Expression Complexity"
+                ],
+                "metadata": {
+                  "confidence": "LOW"
+                },
+                "tags": ["security", "CWE-1333"]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "javascript.express.security.audit.sqli.node-postgres-sqli",
+          "level": "error",
+          "message": {
+            "text": "Unsanitized req.query.q concatenated into SQL query."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/search.ts"
+                },
+                "region": {
+                  "startLine": 24,
+                  "snippet": {
+                    "text": "models.sequelize.query(`SELECT * FROM Products WHERE name LIKE '%${criteria}%'`)"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal",
+          "level": "warning",
+          "message": {
+            "text": "User-controlled file parameter passed to path.resolve()."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "routes/fileServer.ts"
+                },
+                "region": {
+                  "startLine": 17,
+                  "snippet": {
+                    "text": "res.sendFile(path.resolve('ftp/', file))"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "javascript.lang.security.audit.detect-non-literal-regexp",
+          "level": "note",
+          "message": {
+            "text": "Dynamic RegExp detected in utility helper."
+          },
+          "properties": {
+            "metadata": {
+              "confidence": "LOW"
+            }
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "lib/utils.ts"
+                },
+                "region": {
+                  "startLine": 88
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
