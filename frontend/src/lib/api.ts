@@ -1,0 +1,204 @@
+import type {
+  AssetResponse,
+  AssetUpdate,
+  ConfidenceBucket,
+  DemoLoadResponse,
+  EvaluationMetricsResponse,
+  IngestResponse,
+  MetricsResponse,
+  RescoreResponse,
+  ScannerTool,
+  TriageRequest,
+  VulnerabilityResponse,
+  VulnStatus,
+} from "./types";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") ||
+  "http://localhost:8000";
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function parseErrorMessage(res: Response): Promise<string> {
+  try {
+    const data = (await res.json()) as { detail?: unknown; message?: string };
+    if (typeof data.detail === "string" && data.detail.trim()) {
+      return data.detail;
+    }
+    if (Array.isArray(data.detail) && data.detail.length > 0) {
+      const first = data.detail[0] as { msg?: string };
+      if (first?.msg) return first.msg;
+    }
+    if (typeof data.message === "string" && data.message.trim()) {
+      return data.message;
+    }
+  } catch {
+    // Fallback to status text if response body is not JSON
+  }
+  return `Request failed with status ${res.status} (${res.statusText || "Error"})`;
+}
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const message = await parseErrorMessage(res);
+    throw new ApiError(message, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+export async function fetchMetrics(): Promise<MetricsResponse> {
+  return requestJson<MetricsResponse>(`${API_BASE_URL}/api/metrics`);
+}
+
+export async function fetchEvaluationMetrics(): Promise<EvaluationMetricsResponse> {
+  return requestJson<EvaluationMetricsResponse>(
+    `${API_BASE_URL}/api/metrics/evaluation`
+  );
+}
+
+export interface FetchVulnerabilitiesParams {
+  confidence_bucket?: ConfidenceBucket;
+  status?: VulnStatus;
+  host?: string;
+}
+
+export async function fetchVulnerabilities(
+  params?: FetchVulnerabilitiesParams
+): Promise<VulnerabilityResponse[]> {
+  const search = new URLSearchParams();
+  if (params?.confidence_bucket) {
+    search.set("confidence_bucket", params.confidence_bucket);
+  }
+  if (params?.status) {
+    search.set("status", params.status);
+  }
+  if (params?.host) {
+    search.set("host", params.host);
+  }
+  const qs = search.toString();
+  const url = `${API_BASE_URL}/api/vulnerabilities${qs ? `?${qs}` : ""}`;
+  return requestJson<VulnerabilityResponse[]>(url);
+}
+
+export async function fetchVulnerabilityById(
+  id: string
+): Promise<VulnerabilityResponse> {
+  return requestJson<VulnerabilityResponse>(
+    `${API_BASE_URL}/api/vulnerabilities/${encodeURIComponent(id)}`
+  );
+}
+
+export async function updateVulnerabilityStatus(
+  id: string,
+  status: VulnStatus
+): Promise<VulnerabilityResponse> {
+  return requestJson<VulnerabilityResponse>(
+    `${API_BASE_URL}/api/vulnerabilities/${encodeURIComponent(id)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export async function triageVulnerability(
+  id: string,
+  payload: TriageRequest
+): Promise<VulnerabilityResponse> {
+  return requestJson<VulnerabilityResponse>(
+    `${API_BASE_URL}/api/vulnerabilities/${encodeURIComponent(id)}/triage`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function verifyVulnerability(
+  id: string
+): Promise<VulnerabilityResponse> {
+  return requestJson<VulnerabilityResponse>(
+    `${API_BASE_URL}/api/vulnerabilities/${encodeURIComponent(id)}/verify`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function ingestScan(
+  tool: ScannerTool,
+  file: File,
+  host?: string
+): Promise<IngestResponse> {
+  const search = new URLSearchParams({ tool });
+  const trimmedHost = host?.trim();
+  if (trimmedHost) {
+    search.set("host", trimmedHost);
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return requestJson<IngestResponse>(
+    `${API_BASE_URL}/api/ingest?${search.toString()}`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
+}
+
+export async function fetchAssets(): Promise<AssetResponse[]> {
+  return requestJson<AssetResponse[]>(`${API_BASE_URL}/api/assets`);
+}
+
+export async function updateAsset(
+  host: string,
+  payload: AssetUpdate
+): Promise<AssetResponse> {
+  return requestJson<AssetResponse>(
+    `${API_BASE_URL}/api/assets/${encodeURIComponent(host)}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function rescoreAll(): Promise<RescoreResponse> {
+  return requestJson<RescoreResponse>(`${API_BASE_URL}/api/rescore`, {
+    method: "POST",
+  });
+}
+
+export async function loadDemoScans(): Promise<DemoLoadResponse> {
+  return requestJson<DemoLoadResponse>(`${API_BASE_URL}/api/demo/load`, {
+    method: "POST",
+  });
+}
+
+export function getExportUrl(format: "csv" | "github" | string): string {
+  const search = new URLSearchParams({ format });
+  return `${API_BASE_URL}/api/vulnerabilities/export?${search.toString()}`;
+}
