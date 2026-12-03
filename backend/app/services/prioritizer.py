@@ -1,10 +1,17 @@
-﻿"""Context-aware 0-100 risk prioritization scoring."""
+"""Context-aware 0-100 risk prioritization and 4-variable BOD 26-04 SSVC scoring."""
+
+from datetime import datetime, timezone
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.config import settings
 from app.models.asset import AssetCriticality, AssetExposure
-from app.models.vulnerability import ScoreBreakdown, SeverityLevel, SSVCDecision
+from app.models.vulnerability import (
+    DecisionSnapshot,
+    ScoreBreakdown,
+    SeverityLevel,
+    SSVCDecision,
+)
 
 DEFAULT_ASSET_CRITICALITY_SCORE = 40.0
 
@@ -85,32 +92,90 @@ def compute_risk_score(
     return total
 
 
-def compute_ssvc(
+def evaluate_bod2604_ssvc(
     in_cisa_kev: bool,
     epss_score: float,
     severity: SeverityLevel,
     exposure: AssetExposure | None = None,
-) -> tuple[SSVCDecision, int]:
-    """Determine SSVC decision and SLA days (Act=3d, Attend=14d, Track*=30d, Track=60d)."""
+    automatability: str | None = None,
+    technical_impact: str | None = None,
+    cvss_score: float = 0.0,
+) -> tuple[SSVCDecision, int, DecisionSnapshot]:
+    """Evaluate 4-variable CISA BOD 26-04 SSVC decision and capture DecisionSnapshot."""
+    norm_exposure = "public" if exposure == "public" else "internal"
+
+    if in_cisa_kev or epss_score >= settings.kev_epss_override_threshold:
+        exploitation = "active"
+    elif epss_score >= 0.15:
+        exploitation = "poc"
+    else:
+        exploitation = "none"
+
+    if automatability in {"yes", "no"}:
+        norm_auto = automatability
+    else:
+        norm_auto = "yes" if (cvss_score >= 7.5 and norm_exposure == "public") else "no"
+
+    if technical_impact in {"total", "partial"}:
+        norm_impact = technical_impact
+    else:
+        norm_impact = (
+            "total"
+            if (cvss_score >= 7.0 or severity in {"CRITICAL", "HIGH"})
+            else "partial"
+        )
+
     if in_cisa_kev or (
-        epss_score >= settings.kev_epss_override_threshold
-        and (exposure == "public" or severity in {"CRITICAL", "HIGH"})
+        exploitation == "active"
+        and (norm_exposure == "public" or severity in {"CRITICAL", "HIGH"} or norm_auto == "yes")
     ):
         decision: SSVCDecision = "Act"
     elif epss_score >= 0.20 or (
-        severity in {"CRITICAL", "HIGH"} and exposure == "public"
+        norm_exposure == "public"
+        and severity in {"CRITICAL", "HIGH"}
+        and norm_impact == "total"
     ):
         decision = "Attend"
     elif (
         severity in {"CRITICAL", "HIGH", "MEDIUM"}
-        or exposure == "public"
+        or norm_exposure == "public"
         or epss_score >= 0.05
+        or norm_auto == "yes"
     ):
         decision = "Track*"
     else:
         decision = "Track"
 
-    return decision, _SSVC_SLA_DAYS[decision]
+    snapshot = DecisionSnapshot(
+        exposure=norm_exposure,
+        exploitation=exploitation,
+        automatability=norm_auto,
+        technical_impact=norm_impact,
+        evaluated_at=datetime.now(timezone.utc),
+    )
+    return decision, _SSVC_SLA_DAYS[decision], snapshot
+
+
+def compute_ssvc(
+    in_cisa_kev: bool,
+    epss_score: float,
+    severity: SeverityLevel,
+    exposure: AssetExposure | None = None,
+    automatability: str | None = None,
+    technical_impact: str | None = None,
+    cvss_score: float = 0.0,
+) -> tuple[SSVCDecision, int]:
+    """Determine SSVC decision and SLA days (Act=3d, Attend=14d, Track*=30d, Track=60d)."""
+    decision, sla_days, _ = evaluate_bod2604_ssvc(
+        in_cisa_kev=in_cisa_kev,
+        epss_score=epss_score,
+        severity=severity,
+        exposure=exposure,
+        automatability=automatability,
+        technical_impact=technical_impact,
+        cvss_score=cvss_score,
+    )
+    return decision, sla_days
 
 
 async def load_asset_context_map(

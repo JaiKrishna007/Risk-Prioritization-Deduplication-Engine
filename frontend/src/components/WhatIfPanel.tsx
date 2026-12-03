@@ -2,19 +2,25 @@
 
 import { useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronRight,
   Download,
   ExternalLink,
   Play,
   RefreshCw,
+  RotateCcw,
   Server,
+  Zap,
 } from "lucide-react";
 import {
   ApiError,
   getExportUrl,
+  getOpenVexExportUrl,
   loadDemoScans,
   rescoreAll,
+  resetThreatSpikes,
+  simulateThreatSpike,
   updateAsset,
 } from "@/lib/api";
 import { ASSET_CRITICALITIES, ASSET_EXPOSURES } from "@/lib/format";
@@ -22,6 +28,7 @@ import type {
   AssetCriticality,
   AssetExposure,
   AssetResponse,
+  EscalatedFinding,
 } from "@/lib/types";
 
 interface WhatIfPanelProps {
@@ -45,6 +52,9 @@ export function WhatIfPanel({
   const [savingHost, setSavingHost] = useState<string | null>(null);
   const [rescoring, setRescoring] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
+  const [spikeCve, setSpikeCve] = useState("CVE-2022-24999");
+  const [simulatingSpike, setSimulatingSpike] = useState(false);
+  const [escalations, setEscalations] = useState<EscalatedFinding[]>([]);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -129,6 +139,56 @@ export function WhatIfPanel({
       setFeedback({ type: "error", message });
     } finally {
       setRescoring(false);
+    }
+  }
+
+  async function handleSimulateSpike() {
+    const trimmed = spikeCve.trim().toUpperCase();
+    if (!trimmed) return;
+    setSimulatingSpike(true);
+    setFeedback(null);
+    try {
+      const res = await simulateThreatSpike(trimmed, true, 0.92);
+      setEscalations(res.escalated_findings);
+      await onRefreshAll();
+      setFeedback({
+        type: "success",
+        message: `Simulated KEV/EPSS spike for ${res.cve_id}: ${res.escalated_count} finding(s) escalated.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof ApiError || err instanceof Error
+            ? err.message
+            : "Failed to simulate threat spike.",
+      });
+    } finally {
+      setSimulatingSpike(false);
+    }
+  }
+
+  async function handleResetSpikes() {
+    setSimulatingSpike(true);
+    setFeedback(null);
+    try {
+      const res = await resetThreatSpikes();
+      setEscalations([]);
+      await onRefreshAll();
+      setFeedback({
+        type: "success",
+        message: `Cleared ${res.cleared_overrides} threat override(s) and re-scored ${res.rescored_count} findings.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        message:
+          err instanceof ApiError || err instanceof Error
+            ? err.message
+            : "Failed to reset threat overrides.",
+      });
+    } finally {
+      setSimulatingSpike(false);
     }
   }
 
@@ -221,8 +281,43 @@ export function WhatIfPanel({
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
             GitHub Issue
           </a>
+
+          <a
+            href={getOpenVexExportUrl()}
+            download="openvex.json"
+            className="inline-flex items-center gap-1.5 rounded border border-[#D9DEE7] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81]"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            Export OpenVEX JSON
+          </a>
         </div>
       </div>
+
+      {escalations.length > 0 && (
+        <div
+          role="alert"
+          className="border-b border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]"
+        >
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
+            <span>
+              Auto-Escalation Alert: {escalations.length} dormant vulnerability(ies) escalated
+            </span>
+          </div>
+          <ul className="mt-1.5 space-y-1 pl-6">
+            {escalations.map((item) => (
+              <li key={item.id} className="font-mono">
+                {item.cve_id || item.title} ({item.host}):{" "}
+                <strong>
+                  {item.previous_ssvc} → {item.new_ssvc}
+                </strong>{" "}
+                ({item.previous_risk_score.toFixed(1)} → {item.new_risk_score.toFixed(1)})
+                {item.reopened ? " [Reopened from False Positive]" : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {feedback && (
         <div
@@ -238,7 +333,48 @@ export function WhatIfPanel({
       )}
 
       {expanded && (
-        <div className="p-4">
+        <div className="space-y-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-[#E5E7EB] bg-[#FAFBFD] px-3.5 py-2.5">
+            <div>
+              <div className="text-xs font-semibold text-[#111827]">
+                Continuous Threat-Feed Escalation Simulator
+              </div>
+              <div className="text-[11px] text-[#6B7280]">
+                Simulate a new CISA KEV / EPSS (0.92) spike for a dormant CVE and audit tier jumps
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="spike-cve-input" className="sr-only">
+                CVE ID for threat spike
+              </label>
+              <input
+                id="spike-cve-input"
+                type="text"
+                value={spikeCve}
+                onChange={(e) => setSpikeCve(e.target.value)}
+                placeholder="CVE-2022-24999"
+                className="w-40 rounded border border-[#D9DEE7] bg-white px-2.5 py-1.5 font-mono text-xs text-[#111827] focus:border-[#0F4C81] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81]"
+              />
+              <button
+                type="button"
+                onClick={() => void handleSimulateSpike()}
+                disabled={simulatingSpike || !spikeCve.trim()}
+                className="inline-flex items-center gap-1.5 rounded bg-[#B91C1C] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#991B1B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] disabled:opacity-60"
+              >
+                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+                {simulatingSpike ? "Simulating..." : "Simulate New KEV / EPSS Spike"}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleResetSpikes()}
+                disabled={simulatingSpike}
+                className="inline-flex items-center gap-1.5 rounded border border-[#D9DEE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#374151] hover:bg-[#F3F4F6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] disabled:opacity-60"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Reset Overrides
+              </button>
+            </div>
+          </div>
           {loading ? (
             <div className="space-y-2">
               <div className="h-9 animate-pulse rounded bg-[#F3F4F6]" />

@@ -1,0 +1,15 @@
+{
+  "source": "CISA Vulnrichment Offline Snapshot (BOD 26-04 SSVC)",
+  "cves": {
+    "CVE-2021-44228": { "automatability": "yes", "technical_impact": "total" },
+    "CVE-2021-41773": { "automatability": "yes", "technical_impact": "total" },
+    "CVE-2023-44487": { "automatability": "yes", "technical_impact": "partial" },
+    "CVE-2023-38545": { "automatability": "yes", "technical_impact": "total" },
+    "CVE-2021-23337": { "automatability": "no", "technical_impact": "total" },
+    "CVE-2022-24999": { "automatability": "no", "technical_impact": "partial" },
+    "CVE-2023-26136": { "automatability": "no", "technical_impact": "partial" },
+    "CVE-2022-22965": { "automatability": "yes", "technical_impact": "total" },
+    "CVE-2023-22515": { "automatability": "yes", "technical_impact": "total" },
+    "CVE-2020-1472": { "automatability": "yes", "technical_impact": "total" }
+  }
+}

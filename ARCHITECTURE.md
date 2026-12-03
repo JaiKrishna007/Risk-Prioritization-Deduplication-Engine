@@ -101,8 +101,14 @@ def normalize_scan(
 - **CI/CD Release Gate:** `.github/workflows/security-pipeline.yml` (and local `backend/scripts/simulate_cicd_gate.py`) posts Semgrep SARIF + Trivy JSON to `/api/ingest?tool=...&host=payment-api` and queries `GET /api/vulnerabilities?ssvc_decision=Act&host=payment-api` (exiting `1` if `len > 0`).
 - **Demo Reset (`backend/scripts/reset_demo.py`):** Clears `vulnerabilities` and `scan_runs` and seeds `localhost:3000` (`public`/`critical`), `payment-api` (`public`/`critical`), and `intern-test-vm` (`internal`/`low`).
 
-## 7. Future Scope (Documentation Only — Not Implemented)
+## 7. Phase 4: Continuous Re-Scoring, BOD 26-04 Auditability, OpenVEX & Remediation Assistant
+- **Continuous Re-Scoring & Escalation Audit Trail:** `APScheduler` (`AsyncIOScheduler` with `max_instances=1`, `coalesce=True`) periodically runs `rescore_all_vulnerabilities(db)`. Any SSVC tier change appends an immutable `TierChangeEvent` to `tier_history[]`. `POST /api/simulate/threat-spike` injects an in-memory threat override (`DELETE /api/simulate/threat-spike` resets overrides) to demonstrate live `Track → Act` escalation and `False Positive` reopening.
+- **4-Variable BOD 26-04 SSVC & `decision_snapshot`:** `prioritizer.py` evaluates Exposure, Exploitation, Automatability (`fallback_data/vulnrichment_snapshot.json`), and Technical Impact (`total` / `partial`), storing an immutable `decision_snapshot` and `sla_due_at` (`first_seen + sla_days`).
+- **OpenVEX v0.2.0 Export (`GET /api/export/openvex`):** Emits OpenVEX statements from triaged vulnerabilities (`not_affected`, `fixed`, `affected`, `under_investigation`), including `justification` strictly when `status == "not_affected"`.
+- **Developer Remediation Assistant (`POST /api/vulnerabilities/{id}/remediation-brief`):** Generates a structured Root Cause, Merged Evidence Summary, Fix Steps, and Verification Checklist using `GEMINI_API_KEY`/`OPENAI_API_KEY` when configured, or a deterministic offline template fallback otherwise.
+
+## 8. Future Scope (Documentation Only — Not Implemented)
 1. **Code Reachability Analysis:** Static call-graph analysis to verify whether vulnerable library functions are reachable from application entrypoints.
 2. **Attack Path & Blast Radius Graphs:** Graph modeling of IAM roles, network routes, and assets to detect chained toxic combinations.
-3. **Scheduled Daily Re-Scoring Workers + Kafka/SQS Queueing:** Event-driven ingestion queues and daily background workers re-evaluating dormant CVEs against fresh EPSS/KEV feeds.
-4. **Bidirectional SOAR (Jira/Slack) + LLM Patch/VEX Drafting:** Automated ticket sync and LLM-assisted evidence summarization, patch drafting, and OpenVEX justification generation.
+3. **Kafka/SQS Distributed Queueing:** Event-driven ingestion queues for horizontal multi-worker scaling.
+4. **Bidirectional SOAR (Jira/Slack) Sync:** Automated ticket creation and two-way status synchronization.

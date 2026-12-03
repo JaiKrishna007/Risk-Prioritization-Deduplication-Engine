@@ -49,3 +49,12 @@ Once Checkpoint 1 (`models/*.py` + `normalize_scan` signature) is frozen, execut
   - `.github/workflows/security-pipeline.yml` (Semgrep SARIF + Trivy JSON → `/api/ingest` → Release Gate on `ssvc_decision=Act`).
   - `backend/scripts/simulate_cicd_gate.py` (offline CLI gate simulator against `http://localhost:8000`).
 - **Step 4 (Orchestrator):** Final `ARCHITECTURE.md` & `README.md` updates with Phase 3 usage and Future Scope (docs only), plus full `pytest -v`, `npx tsc --noEmit`, and `npm run build` verification.
+
+---
+
+## Phase 4: Continuous Re-Scoring, BOD 26-04 Auditability, OpenVEX & Remediation Assistant (`phase-4-enterprise`)
+- **Step 0 (Orchestrator):** Create `phase-4-enterprise` branch, update `AGENTS.md`, `ARCHITECTURE.md`, `IMPLEMENTATION_PLAN.md`, `backend/requirements.txt` (`apscheduler`), and `backend/app/config.py`.
+- **Step 1 (Continuous Re-Scoring & Escalation Trail):** `TierChangeEvent` + `tier_history[]`, `APScheduler` (`max_instances=1`, `coalesce=True`), `POST/DELETE /api/simulate/threat-spike`, and dashboard Threat Spike Simulator + Auto-Escalation Banner.
+- **Step 2 (4-Variable BOD 26-04 SSVC & SLA UI):** `fallback_data/vulnrichment_snapshot.json`, 4-variable SSVC + `decision_snapshot` + `sla_due_at`, SLA Countdown Badges on unresolved rows (`Open`/`Confirmed`), SSVC Tier Distribution, and `decision_snapshot` / `tier_history[]` in `ScoreDrawer`.
+- **Step 3 (OpenVEX Export & Remediation Assistant):** `vex_justification` on triage, `GET /api/export/openvex` (`justification` only for `not_affected`), `POST /api/vulnerabilities/{id}/remediation-brief` (optional LLM + deterministic offline fallback), and UI controls.
+- **Step 4 (Verification & Docs):** `backend/tests/test_phase4_enterprise.py`, full `pytest -v`, `npx tsc --noEmit`, `npm run build`, Playwright MCP E2E check, and `README.md` update.

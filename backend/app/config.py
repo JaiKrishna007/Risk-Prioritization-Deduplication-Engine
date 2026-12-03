@@ -29,5 +29,11 @@ class Settings(BaseSettings):
     fuzzy_match_threshold: float = 85.0
     kev_epss_override_threshold: float = 0.50
 
+    # Phase 4: Continuous Re-Scoring & Optional LLM Remediation Assistant
+    enable_scheduler: bool = True
+    rescore_interval_minutes: int = 60
+    gemini_api_key: str | None = None
+    openai_api_key: str | None = None
+
 
 settings = Settings()

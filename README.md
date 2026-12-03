@@ -102,8 +102,17 @@ cd backend
 
 ---
 
+## Phase 4 — Continuous Re-Scoring, BOD 26-04 Auditability, OpenVEX & Remediation Assistant
+- **Continuous Re-Scoring & Escalation Audit Trail:** `APScheduler` (`max_instances=1`, `coalesce=True`) periodically re-evaluates findings against EPSS/KEV (`ENABLE_SCHEDULER=true`, `RESCORE_INTERVAL_MINUTES=60`). Tier changes append immutable events to `tier_history[]`.
+- **Threat-Feed Spike Simulator (`POST / DELETE /api/simulate/threat-spike`):** Trigger a live KEV/EPSS spike from **What-If & Demo Controls** to watch a dormant CVE jump to `Act` (and reopen if suppressed), then click **Reset Overrides** to restore cleanly.
+- **Full CISA BOD 26-04 SSVC & SLA Countdowns:** Evaluates Exposure, Exploitation, Automatability (`fallback_data/vulnrichment_snapshot.json`), and Technical Impact, storing `decision_snapshot` and `sla_due_at`, with live SLA countdown badges on unresolved rows (`Open` / `Confirmed`) and SSVC Tier Distribution in the KPI bar.
+- **OpenVEX v0.2.0 Export (`GET /api/export/openvex`):** Emits standards-compliant OpenVEX JSON (`justification` included strictly for `not_affected` statements).
+- **Developer Remediation Assistant (`POST /api/vulnerabilities/{id}/remediation-brief`):** Generates a copy-paste developer fix brief inside `DetailModal`, using optional `GEMINI_API_KEY` / `OPENAI_API_KEY` or a deterministic offline template fallback.
+
+---
+
 ## Future Scope (Architecture Roadmap — Not Yet Implemented)
 1. **Code Reachability Analysis:** Static call-graph analysis to verify whether vulnerable open-source library functions are actually invoked by application entrypoints.
 2. **Attack Path & Blast Radius Graphs:** Graph modeling of IAM roles, network routes, and assets to detect chained toxic combinations.
-3. **Scheduled Daily Re-Scoring Workers + Kafka/SQS Queueing:** Event-driven ingestion queues and daily background workers re-evaluating dormant CVEs against fresh EPSS/KEV feeds.
-4. **Bidirectional SOAR (Jira/Slack) + LLM Patch/VEX Drafting:** Automated ticket sync and LLM-assisted evidence summarization, framework-specific patch drafting, and OpenVEX justification generation.
+3. **Kafka/SQS Distributed Queueing:** Event-driven ingestion queues for horizontal multi-worker scaling.
+4. **Bidirectional SOAR (Jira/Slack) Sync:** Automated ticket creation and two-way status synchronization.

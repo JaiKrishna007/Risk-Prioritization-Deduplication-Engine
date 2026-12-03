@@ -1,6 +1,8 @@
 # Python
+**/__pycache__/
 __pycache__/
 *.py[cod]
+backend/.venv/
 .venv/
 .pytest_cache/
 .coverage
@@ -14,7 +16,12 @@ frontend/next-env.d.ts
 
 # Environment & Secrets
 .env
+.env.local
 *.env.local
+
+# Local MongoDB data directories
+data/db/
+mongo_data/
 
 # Logs & Playwright MCP artifacts
 .playwright-mcp/

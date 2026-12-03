@@ -1,4 +1,4 @@
-﻿"""EPSS and CISA KEV threat intelligence enrichment with offline fallback."""
+"""EPSS and CISA KEV threat intelligence enrichment with offline fallback."""
 
 import json
 import logging
@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 _KEV_CACHE_TTL_SECONDS = 3600.0
 _kev_cache: set[str] | None = None
 _kev_cache_timestamp: float = 0.0
+_threat_overrides: dict[str, "ThreatIntel"] = {}
 
 
 class ThreatIntel(BaseModel):
@@ -29,6 +30,44 @@ def clear_kev_cache() -> None:
     global _kev_cache, _kev_cache_timestamp
     _kev_cache = None
     _kev_cache_timestamp = 0.0
+
+
+def set_threat_override(cve_id: str, epss_score: float, in_cisa_kev: bool) -> None:
+    """Inject an in-memory threat override for live threat-spike simulation."""
+    key = cve_id.strip().upper()
+    if key:
+        _threat_overrides[key] = ThreatIntel(
+            epss_score=max(0.0, min(1.0, float(epss_score))),
+            in_cisa_kev=bool(in_cisa_kev),
+        )
+
+
+def clear_threat_overrides() -> int:
+    """Clear all in-memory threat overrides and return how many were cleared."""
+    count = len(_threat_overrides)
+    _threat_overrides.clear()
+    return count
+
+
+def get_vulnrichment_map() -> dict[str, tuple[str, str]]:
+    """Load CISA Vulnrichment automatability & technical_impact from fallback_data/."""
+    path = settings.fallback_dir / "vulnrichment_snapshot.json"
+    payload = _load_json_file(path)
+    result: dict[str, tuple[str, str]] = {}
+    if not isinstance(payload, dict):
+        return result
+    cves = payload.get("cves")
+    if not isinstance(cves, dict):
+        return result
+    for cve, meta in cves.items():
+        if isinstance(cve, str) and isinstance(meta, dict):
+            auto = str(meta.get("automatability", "no")).strip().lower()
+            impact = str(meta.get("technical_impact", "partial")).strip().lower()
+            result[cve.strip().upper()] = (
+                auto if auto in {"yes", "no"} else "no",
+                impact if impact in {"total", "partial"} else "partial",
+            )
+    return result
 
 
 def _load_json_file(path: Path) -> object:
@@ -192,10 +231,18 @@ async def enrich_cves(cves: list[str]) -> dict[str, ThreatIntel]:
         epss_map = await fetch_epss_scores(unique_cves, client=client)
         kev_set = await fetch_cisa_kev_set(client=client)
 
-    return {
-        cve: ThreatIntel(
+    enriched: dict[str, ThreatIntel] = {}
+    for cve in unique_cves:
+        base = ThreatIntel(
             epss_score=epss_map.get(cve, 0.0),
             in_cisa_kev=(cve in kev_set),
         )
-        for cve in unique_cves
-    }
+        override = _threat_overrides.get(cve)
+        if override is not None:
+            enriched[cve] = ThreatIntel(
+                epss_score=max(base.epss_score, override.epss_score),
+                in_cisa_kev=(base.in_cisa_kev or override.in_cisa_kev),
+            )
+        else:
+            enriched[cve] = base
+    return enriched
