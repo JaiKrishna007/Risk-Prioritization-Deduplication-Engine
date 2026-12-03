@@ -17,6 +17,47 @@ interface VulnTableProps {
   onStatusChange: (id: string, status: VulnStatus) => void;
 }
 
+function getSlaBadge(vuln: VulnerabilityResponse): { label: string; style: string } {
+  if (vuln.status === "Fixed") {
+    return {
+      label: "Resolved",
+      style: "border-[#D9DEE7] bg-[#F3F4F6] text-[#4B5563]",
+    };
+  }
+  if (vuln.status === "False Positive") {
+    return {
+      label: "Suppressed",
+      style: "border-[#D9DEE7] bg-[#F3F4F6] text-[#4B5563]",
+    };
+  }
+
+  const dueIso = vuln.sla_due_at;
+  let daysLeft: number;
+  if (dueIso) {
+    const diffMs = new Date(dueIso).getTime() - Date.now();
+    daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  } else {
+    daysLeft = vuln.sla_days ?? 60;
+  }
+
+  if (daysLeft < 0) {
+    return {
+      label: `Overdue (${Math.abs(daysLeft)}d)`,
+      style: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+    };
+  }
+  if (daysLeft <= 3) {
+    return {
+      label: `${daysLeft}d left`,
+      style: "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
+    };
+  }
+  return {
+    label: `${daysLeft}d left`,
+    style: "border-[#D9DEE7] bg-[#F8FAFC] text-[#374151]",
+  };
+}
+
 export function VulnTable({
   vulnerabilities,
   loading,
@@ -123,6 +164,16 @@ export function VulnTable({
                     >
                       {vuln.severity}
                     </span>
+                    {(() => {
+                      const sla = getSlaBadge(vuln);
+                      return (
+                        <span
+                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${sla.style}`}
+                        >
+                          {sla.label}
+                        </span>
+                      );
+                    })()}
                   </div>
                 </td>
 

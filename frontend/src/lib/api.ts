@@ -6,8 +6,10 @@ import type {
   EvaluationMetricsResponse,
   IngestResponse,
   MetricsResponse,
+  RemediationBriefResponse,
   RescoreResponse,
   ScannerTool,
+  ThreatSpikeResponse,
   TriageRequest,
   VulnerabilityResponse,
   VulnStatus,
@@ -201,4 +203,46 @@ export async function loadDemoScans(): Promise<DemoLoadResponse> {
 export function getExportUrl(format: "csv" | "github" | string): string {
   const search = new URLSearchParams({ format });
   return `${API_BASE_URL}/api/vulnerabilities/export?${search.toString()}`;
+}
+
+export function getOpenVexExportUrl(): string {
+  return `${API_BASE_URL}/api/export/openvex`;
+}
+
+export async function simulateThreatSpike(
+  cveId: string,
+  forceKev = true,
+  epssScore = 0.92
+): Promise<ThreatSpikeResponse> {
+  return requestJson<ThreatSpikeResponse>(
+    `${API_BASE_URL}/api/simulate/threat-spike`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        cve_id: cveId.trim().toUpperCase(),
+        force_kev: forceKev,
+        epss_score: epssScore,
+      }),
+    }
+  );
+}
+
+export async function resetThreatSpikes(): Promise<{
+  cleared_overrides: number;
+  rescored_count: number;
+}> {
+  return requestJson<{ cleared_overrides: number; rescored_count: number }>(
+    `${API_BASE_URL}/api/simulate/threat-spike`,
+    { method: "DELETE" }
+  );
+}
+
+export async function generateRemediationBrief(
+  id: string
+): Promise<RemediationBriefResponse> {
+  return requestJson<RemediationBriefResponse>(
+    `${API_BASE_URL}/api/vulnerabilities/${encodeURIComponent(id)}/remediation-brief`,
+    { method: "POST" }
+  );
 }

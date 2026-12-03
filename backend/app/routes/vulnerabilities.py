@@ -1,4 +1,4 @@
-﻿"""Vulnerability query, export, active verification, and triage endpoints."""
+"""Vulnerability query, export, active verification, and triage endpoints."""
 
 import csv
 import io
@@ -14,13 +14,17 @@ from pymongo import DESCENDING, ReturnDocument
 from app.db import get_db
 from app.models.vulnerability import (
     ConfidenceBucket,
+    DecisionSnapshot,
+    RemediationBriefResponse,
     SSVCDecision,
     ScoreBreakdown,
     StatusUpdateRequest,
+    TierChangeEvent,
     TriageUpdateRequest,
     VulnerabilityResponse,
     VulnStatus,
 )
+from app.services.remediation import generate_remediation_brief
 from app.services.verifier import verify_vulnerability
 
 router = APIRouter(prefix="/api/vulnerabilities", tags=["vulnerabilities"])
@@ -41,6 +45,16 @@ def _doc_to_response(doc: dict) -> VulnerabilityResponse:
         if isinstance(raw_breakdown, dict)
         else None
     )
+    raw_snapshot = doc.get("decision_snapshot")
+    decision_snapshot = (
+        DecisionSnapshot(**raw_snapshot)
+        if isinstance(raw_snapshot, dict)
+        else None
+    )
+    raw_history = doc.get("tier_history") or []
+    tier_history = [
+        TierChangeEvent(**item) for item in raw_history if isinstance(item, dict)
+    ]
     return VulnerabilityResponse(
         id=str(doc["_id"]),
         fingerprint=doc["fingerprint"],
@@ -59,6 +73,9 @@ def _doc_to_response(doc: dict) -> VulnerabilityResponse:
         score_breakdown=score_breakdown,
         ssvc_decision=doc.get("ssvc_decision", "Track"),
         sla_days=doc.get("sla_days", 60),
+        sla_due_at=_ensure_utc(doc.get("sla_due_at")),
+        decision_snapshot=decision_snapshot,
+        tier_history=tier_history,
         confidence_score=doc.get("confidence_score", 40),
         confidence_bucket=doc.get("confidence_bucket", "Needs Review"),
         sources=doc.get("sources", []),
@@ -67,6 +84,7 @@ def _doc_to_response(doc: dict) -> VulnerabilityResponse:
         status=doc.get("status", "Open"),
         suppression_reason=doc.get("suppression_reason"),
         suppression_expires_at=_ensure_utc(doc.get("suppression_expires_at")),
+        vex_justification=doc.get("vex_justification"),
         active_verification_status=doc.get("active_verification_status", "unverified"),
         active_verification_note=doc.get("active_verification_note"),
         first_seen=_ensure_utc(doc["first_seen"]),
@@ -251,9 +269,11 @@ async def triage_vulnerability(
         updates["suppression_expires_at"] = payload.suppression_expires_at or (
             datetime.now(timezone.utc) + timedelta(days=30)
         )
+        updates["vex_justification"] = payload.vex_justification
     else:
         updates["suppression_reason"] = None
         updates["suppression_expires_at"] = None
+        updates["vex_justification"] = None
 
     db = get_db()
     updated = await db["vulnerabilities"].find_one_and_update(
@@ -275,3 +295,14 @@ async def active_verify_vulnerability(vuln_id: str) -> VulnerabilityResponse:
     if updated is None:
         raise HTTPException(status_code=404, detail="Vulnerability not found")
     return _doc_to_response(updated)
+
+
+@router.post("/{vuln_id}/remediation-brief", response_model=RemediationBriefResponse)
+async def create_remediation_brief(vuln_id: str) -> RemediationBriefResponse:
+    """Generate a structured developer fix brief (LLM or deterministic offline fallback)."""
+    oid = _parse_object_id(vuln_id)
+    db = get_db()
+    doc = await db["vulnerabilities"].find_one({"_id": oid})
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Vulnerability not found")
+    return await generate_remediation_brief(doc)

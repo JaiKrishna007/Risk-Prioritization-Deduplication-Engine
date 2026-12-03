@@ -26,6 +26,30 @@ export interface ScoreBreakdown {
   asset?: number;
 }
 
+export type VexJustification =
+  | "component_not_present"
+  | "vulnerable_code_not_present"
+  | "vulnerable_code_not_in_execute_path"
+  | "vulnerable_code_cannot_be_controlled_by_adversary"
+  | "inline_mitigations_already_exist";
+
+export interface DecisionSnapshot {
+  exposure: string;
+  exploitation: string;
+  automatability: string;
+  technical_impact: string;
+  evaluated_at: string;
+}
+
+export interface TierChangeEvent {
+  timestamp: string;
+  previous_ssvc: SsvcDecision;
+  new_ssvc: SsvcDecision;
+  previous_risk_score: number;
+  new_risk_score: number;
+  trigger_reason: string;
+}
+
 export interface VulnerabilityResponse {
   id: string;
   fingerprint: string;
@@ -52,8 +76,12 @@ export interface VulnerabilityResponse {
   score_breakdown?: ScoreBreakdown | null;
   ssvc_decision?: SsvcDecision | null;
   sla_days?: number | null;
+  sla_due_at?: string | null;
+  decision_snapshot?: DecisionSnapshot | null;
+  tier_history?: TierChangeEvent[];
   suppression_reason?: string | null;
   suppression_expires_at?: string | null;
+  vex_justification?: VexJustification | null;
   active_verification_status?: string | null;
   active_verification_note?: string | null;
 }
@@ -72,6 +100,7 @@ export interface MetricsResponse {
   total_unique: number;
   noise_reduction_pct: number;
   bucket_counts: Record<string, number>;
+  ssvc_counts?: Record<string, number>;
 }
 
 export interface AssetResponse {
@@ -97,6 +126,36 @@ export interface TriageRequest {
   status: VulnStatus;
   suppression_reason?: string | null;
   suppression_days?: number;
+  vex_justification?: VexJustification | null;
+}
+
+export interface EscalatedFinding {
+  id: string;
+  cve_id?: string | null;
+  title: string;
+  host: string;
+  previous_ssvc: SsvcDecision;
+  new_ssvc: SsvcDecision;
+  previous_risk_score: number;
+  new_risk_score: number;
+  reopened: boolean;
+}
+
+export interface ThreatSpikeResponse {
+  cve_id: string;
+  escalated_count: number;
+  escalated_findings: EscalatedFinding[];
+}
+
+export interface RemediationBriefResponse {
+  vulnerability_id: string;
+  title: string;
+  root_cause: string;
+  merged_evidence_summary: string;
+  recommended_fix_steps: string[];
+  verification_checklist: string[];
+  markdown_brief: string;
+  generator_mode: "llm_gemini" | "llm_openai" | "offline_template";
 }
 
 export interface DemoLoadResponse {

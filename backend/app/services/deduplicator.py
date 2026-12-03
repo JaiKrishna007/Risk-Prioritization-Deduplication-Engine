@@ -1,7 +1,7 @@
-﻿"""Two-tier SHA-256 + RapidFuzz deduplication and merge engine."""
+"""Two-tier SHA-256 + RapidFuzz deduplication and merge engine."""
 
 import hashlib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
@@ -10,11 +10,11 @@ from rapidfuzz import fuzz
 from app.config import settings
 from app.models.vulnerability import NormalizedFinding, SeverityLevel, VulnerabilityInDB
 from app.services.confidence import compute_confidence
-from app.services.enrichment import ThreatIntel
+from app.services.enrichment import ThreatIntel, get_vulnrichment_map
 from app.services.prioritizer import (
     DEFAULT_ASSET_CRITICALITY_SCORE,
     compute_risk_breakdown,
-    compute_ssvc,
+    evaluate_bod2604_ssvc,
     load_asset_context_map,
 )
 
@@ -124,6 +124,7 @@ async def process_findings(
 
     vulns_col = db["vulnerabilities"]
     asset_context_map = await load_asset_context_map(db)
+    vulnrichment_map = get_vulnrichment_map()
     now = datetime.now(timezone.utc)
 
     for finding in findings:
@@ -160,12 +161,18 @@ async def process_findings(
                 in_cisa_kev=intel.in_cisa_kev,
                 asset_criticality_score=asset_score,
             )
-            ssvc_decision, sla_days = compute_ssvc(
+            cve_upper = finding.cve_id.strip().upper() if finding.cve_id else ""
+            auto, impact = vulnrichment_map.get(cve_upper, (None, None))
+            ssvc_decision, sla_days, decision_snapshot = evaluate_bod2604_ssvc(
                 in_cisa_kev=intel.in_cisa_kev,
                 epss_score=intel.epss_score,
                 severity=finding.severity,
                 exposure=exposure,
+                automatability=auto,
+                technical_impact=impact,
+                cvss_score=finding.cvss_score,
             )
+            sla_due_at = now + timedelta(days=sla_days)
             doc = VulnerabilityInDB(
                 fingerprint=fingerprint,
                 host=finding.host,
@@ -184,6 +191,9 @@ async def process_findings(
                 score_breakdown=score_breakdown,
                 ssvc_decision=ssvc_decision,
                 sla_days=sla_days,
+                sla_due_at=sla_due_at,
+                decision_snapshot=decision_snapshot,
+                tier_history=[],
                 confidence_score=conf_score,
                 confidence_bucket=conf_bucket,
                 sources=sources,
@@ -253,15 +263,25 @@ async def process_findings(
             in_cisa_kev=merged_kev,
             asset_criticality_score=asset_score,
         )
-        ssvc_decision, sla_days = compute_ssvc(
+        merged_cve = existing.get("cve_id") or finding.cve_id
+        cve_upper = merged_cve.strip().upper() if merged_cve else ""
+        auto, impact = vulnrichment_map.get(cve_upper, (None, None))
+        ssvc_decision, sla_days, decision_snapshot = evaluate_bod2604_ssvc(
             in_cisa_kev=merged_kev,
             epss_score=merged_epss,
             severity=merged_severity,
             exposure=exposure,
+            automatability=auto,
+            technical_impact=impact,
+            cvss_score=merged_cvss,
         )
+        first_seen_dt = existing.get("first_seen") or now
+        if isinstance(first_seen_dt, datetime) and first_seen_dt.tzinfo is None:
+            first_seen_dt = first_seen_dt.replace(tzinfo=timezone.utc)
+        sla_due_at = first_seen_dt + timedelta(days=sla_days)
 
         updates: dict = {
-            "cve_id": existing.get("cve_id") or finding.cve_id,
+            "cve_id": merged_cve,
             "cwe_id": existing.get("cwe_id") or finding.cwe_id,
             "rule_id": existing.get("rule_id") or finding.rule_id,
             "description": existing.get("description") or finding.description,
@@ -273,6 +293,8 @@ async def process_findings(
             "score_breakdown": score_breakdown.model_dump(),
             "ssvc_decision": ssvc_decision,
             "sla_days": sla_days,
+            "sla_due_at": sla_due_at,
+            "decision_snapshot": decision_snapshot.model_dump(),
             "confidence_score": conf_score,
             "confidence_bucket": conf_bucket,
             "sources": merged_sources,

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ShieldAlert, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Copy, FileCode2, ShieldAlert, X } from "lucide-react";
 import { ScoreDrawer } from "@/components/ScoreDrawer";
+import { ApiError, generateRemediationBrief } from "@/lib/api";
 import {
   SEVERITY_STYLES,
   SSVC_DEFAULT_SLA_DAYS,
@@ -11,7 +12,11 @@ import {
   formatTimestamp,
   formatToolName,
 } from "@/lib/format";
-import type { VulnerabilityResponse, VulnStatus } from "@/lib/types";
+import type {
+  RemediationBriefResponse,
+  VulnerabilityResponse,
+  VulnStatus,
+} from "@/lib/types";
 
 interface DetailModalProps {
   vulnerability: VulnerabilityResponse | null;
@@ -29,6 +34,45 @@ export function DetailModal({
   onVulnUpdated,
 }: DetailModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [brief, setBrief] = useState<RemediationBriefResponse | null>(null);
+  const [generatingBrief, setGeneratingBrief] = useState(false);
+  const [briefError, setBriefError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    setBrief(null);
+    setBriefError(null);
+    setCopied(false);
+  }, [vulnerability?.id]);
+
+  async function handleGenerateBrief() {
+    if (!vulnerability) return;
+    setGeneratingBrief(true);
+    setBriefError(null);
+    try {
+      const data = await generateRemediationBrief(vulnerability.id);
+      setBrief(data);
+    } catch (err) {
+      setBriefError(
+        err instanceof ApiError || err instanceof Error
+          ? err.message
+          : "Failed to generate remediation brief."
+      );
+    } finally {
+      setGeneratingBrief(false);
+    }
+  }
+
+  async function handleCopyBrief() {
+    if (!brief) return;
+    try {
+      await navigator.clipboard.writeText(brief.markdown_brief);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard API may be blocked in insecure contexts
+    }
+  }
 
   useEffect(() => {
     if (!vulnerability) return;
@@ -211,6 +255,57 @@ export function DetailModal({
                 Fingerprint: {vulnerability.fingerprint}
               </div>
             </div>
+          </div>
+
+          <div className="rounded-md border border-[#D9DEE7] bg-[#FAFBFD] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#374151]">
+                  Developer Remediation Assistant
+                </h3>
+                <p className="text-[11px] text-[#6B7280]">
+                  Generates a structured fix brief from merged evidence &amp; CWE/CVE context
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {brief && (
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyBrief()}
+                    className="inline-flex items-center gap-1.5 rounded border border-[#D9DEE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] hover:bg-[#F3F4F6] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    {copied ? "Copied" : "Copy Brief"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateBrief()}
+                  disabled={generatingBrief}
+                  className="inline-flex items-center gap-1.5 rounded bg-[#0F4C81] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0C3E6B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] disabled:opacity-60"
+                >
+                  <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {generatingBrief ? "Generating..." : "Generate Fix Brief"}
+                </button>
+              </div>
+            </div>
+
+            {briefError && (
+              <p role="alert" className="mt-2 text-xs text-[#B91C1C]">
+                {briefError}
+              </p>
+            )}
+
+            {brief && (
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+                  <span>Mode: <strong className="font-mono text-[#111827]">{brief.generator_mode}</strong></span>
+                </div>
+                <pre className="max-h-60 overflow-auto rounded border border-[#D9DEE7] bg-white p-3 font-mono text-xs leading-relaxed text-[#111827] whitespace-pre-wrap break-words">
+                  {brief.markdown_brief}
+                </pre>
+              </div>
+            )}
           </div>
 
           <div>

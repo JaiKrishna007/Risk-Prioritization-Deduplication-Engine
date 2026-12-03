@@ -1,18 +1,21 @@
-"""FastAPI app & CORS setup."""
+"""FastAPI app, CORS setup, and Phase 4 continuous rescoring scheduler."""
 
 from __future__ import annotations
 
 import logging
+import sys
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.config import settings
-from app.db import close_db, connect_db
+from app.db import close_db, connect_db, get_db
 from app.routes import assets, ingest, metrics, vulnerabilities
+from app.services.rescorer import rescore_all_vulnerabilities
 
 logging.basicConfig(
     level=logging.INFO,
@@ -50,19 +53,53 @@ async def seed_default_assets(db: AsyncIOMotorDatabase) -> None:
         logger.info("Seeded %d default demo assets.", len(DEFAULT_DEMO_ASSETS))
 
 
+async def _scheduled_rescore_job() -> None:
+    """Periodic background rescoring job against fresh EPSS/KEV & asset context."""
+    try:
+        db = get_db()
+        count = await rescore_all_vulnerabilities(db, trigger_reason="scheduled_rescore")
+        logger.info("Scheduled rescore completed (%d vulnerabilities evaluated).", count)
+    except Exception as exc:
+        logger.warning("Scheduled rescore job failed: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Manage MongoDB lifecycle and default asset seeding."""
+    """Manage MongoDB lifecycle, asset seeding, and APScheduler background rescoring."""
     db = await connect_db()
     await seed_default_assets(db)
-    yield
-    await close_db()
+
+    scheduler: AsyncIOScheduler | None = None
+    running_pytest = "pytest" in sys.modules
+    if settings.enable_scheduler and not running_pytest:
+        scheduler = AsyncIOScheduler(
+            job_defaults={"max_instances": 1, "coalesce": True}
+        )
+        scheduler.add_job(
+            _scheduled_rescore_job,
+            trigger="interval",
+            minutes=max(1, settings.rescore_interval_minutes),
+            id="continuous_rescore",
+            replace_existing=True,
+        )
+        scheduler.start()
+        logger.info(
+            "APScheduler continuous rescoring started (interval=%d min, max_instances=1, coalesce=True).",
+            max(1, settings.rescore_interval_minutes),
+        )
+
+    try:
+        yield
+    finally:
+        if scheduler is not None and scheduler.running:
+            scheduler.shutdown(wait=False)
+        await close_db()
 
 
 app = FastAPI(
     title="Risk Prioritization & Deduplication Engine",
-    version="0.1.0",
-    description="Phase 1 Core MVP API for multi-scanner ingestion, deduplication, and risk scoring.",
+    version="0.4.0",
+    description="Phase 1-4 API for multi-scanner ingestion, deduplication, BOD 26-04 SSVC, OpenVEX, and remediation.",
     lifespan=lifespan,
 )
 

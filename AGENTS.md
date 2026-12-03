@@ -234,9 +234,23 @@ npm run dev
   - `.github/workflows/security-pipeline.yml` (Semgrep SARIF + Trivy JSON → `POST /api/ingest` → Release Gate failing on `ssvc_decision=Act` findings).
   - `backend/scripts/simulate_cicd_gate.py` (offline CLI simulator against `http://localhost:8000`).
 
+---
+
+## 12. Phase 4 Scope (Build Now — Continuous Re-Scoring, BOD 26-04 Auditability, OpenVEX & Remediation Assistant)
+- **Continuous Re-Scoring & Escalation Audit Trail:**
+  - Immutable `tier_history[]` (`TierChangeEvent`) tracking `ssvc_decision` & `risk_score` transitions.
+  - `APScheduler` (`AsyncIOScheduler`, `max_instances=1`, `coalesce=True`) wired into FastAPI lifespan (disabled during `pytest`).
+  - `POST /api/simulate/threat-spike` & `DELETE /api/simulate/threat-spike` for live/resettable threat escalation demos + dashboard Auto-Escalation Alert Banner.
+- **Full CISA BOD 26-04 & SSVC Decision Auditability:**
+  - 4-variable SSVC evaluation (Exposure, Exploitation, Automatability via `fallback_data/vulnrichment_snapshot.json`, Technical Impact) storing `decision_snapshot` and `sla_due_at`.
+  - Live SLA Countdown Badges on unresolved (`Open` / `Confirmed`) rows, SSVC Tier Distribution breakdown, and `decision_snapshot` / `tier_history[]` viewer in `ScoreDrawer`.
+- **OpenVEX Export & Developer Remediation Assistant:**
+  - Optional `vex_justification` enum on `PATCH /api/vulnerabilities/{id}/triage` and `GET /api/export/openvex` emitting valid **OpenVEX v0.2.0** JSON (`justification` included only when `status == "not_affected"`).
+  - `POST /api/vulnerabilities/{id}/remediation-brief` with optional `GEMINI_API_KEY` / `OPENAI_API_KEY` and deterministic offline template fallback.
+
 ### Future Scope (Documentation Only — Do NOT Implement)
 Do **not** write application code for:
 1. Code Reachability Analysis (static call-graph verification)
 2. Attack Path & Blast Radius Graphs
-3. Scheduled Daily Re-Scoring Workers + Kafka/SQS Queueing
-4. Bidirectional SOAR (Jira/Slack) + LLM Patch/VEX Drafting
+3. Kafka/SQS Distributed Queueing
+4. Bidirectional SOAR (Jira/Slack) Sync

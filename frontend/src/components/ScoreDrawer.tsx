@@ -8,7 +8,22 @@ import {
   SSVC_STYLES,
   formatTimestamp,
 } from "@/lib/format";
-import type { SsvcDecision, VulnerabilityResponse } from "@/lib/types";
+import type {
+  SsvcDecision,
+  VexJustification,
+  VulnerabilityResponse,
+} from "@/lib/types";
+
+const VEX_JUSTIFICATIONS: { value: VexJustification; label: string }[] = [
+  { value: "vulnerable_code_not_in_execute_path", label: "vulnerable_code_not_in_execute_path" },
+  { value: "component_not_present", label: "component_not_present" },
+  { value: "vulnerable_code_not_present", label: "vulnerable_code_not_present" },
+  {
+    value: "vulnerable_code_cannot_be_controlled_by_adversary",
+    label: "vulnerable_code_cannot_be_controlled_by_adversary",
+  },
+  { value: "inline_mitigations_already_exist", label: "inline_mitigations_already_exist" },
+];
 
 interface ScoreDrawerProps {
   vulnerability: VulnerabilityResponse;
@@ -93,6 +108,9 @@ export function ScoreDrawer({ vulnerability, onUpdated }: ScoreDrawerProps) {
   const [suppressionReason, setSuppressionReason] = useState(
     vulnerability.suppression_reason ?? ""
   );
+  const [vexJustification, setVexJustification] = useState<VexJustification>(
+    vulnerability.vex_justification ?? "vulnerable_code_not_in_execute_path"
+  );
   const [submittingVex, setSubmittingVex] = useState(false);
   const [vexFeedback, setVexFeedback] = useState<{
     type: "success" | "error";
@@ -102,9 +120,17 @@ export function ScoreDrawer({ vulnerability, onUpdated }: ScoreDrawerProps) {
   useEffect(() => {
     setShowVexForm(vulnerability.status === "False Positive");
     setSuppressionReason(vulnerability.suppression_reason ?? "");
+    setVexJustification(
+      vulnerability.vex_justification ?? "vulnerable_code_not_in_execute_path"
+    );
     setVerifyError(null);
     setVexFeedback(null);
-  }, [vulnerability.id, vulnerability.status, vulnerability.suppression_reason]);
+  }, [
+    vulnerability.id,
+    vulnerability.status,
+    vulnerability.suppression_reason,
+    vulnerability.vex_justification,
+  ]);
 
   const breakdownItems = getBreakdownItems(vulnerability);
   const ssvcDecision: SsvcDecision | null = vulnerability.ssvc_decision ?? null;
@@ -147,6 +173,7 @@ export function ScoreDrawer({ vulnerability, onUpdated }: ScoreDrawerProps) {
         status: "False Positive",
         suppression_reason: trimmed,
         suppression_days: 30,
+        vex_justification: vexJustification,
       });
       onUpdated(updated);
       setVexFeedback({
@@ -305,6 +332,27 @@ export function ScoreDrawer({ vulnerability, onUpdated }: ScoreDrawerProps) {
               />
             </div>
 
+            <div>
+              <label
+                htmlFor={`vex-justification-${vulnerability.id}`}
+                className="block text-xs font-medium text-[#374151]"
+              >
+                OpenVEX justification
+              </label>
+              <select
+                id={`vex-justification-${vulnerability.id}`}
+                value={vexJustification}
+                onChange={(e) => setVexJustification(e.target.value as VexJustification)}
+                className="mt-1 block w-full rounded border border-[#D9DEE7] bg-white px-3 py-1.5 font-mono text-xs text-[#111827] focus:border-[#0F4C81] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81]"
+              >
+                {VEX_JUSTIFICATIONS.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-mono text-[11px] text-[#6B7280]">
                 Expiry: 30 days ({getDefaultExpiryPreview()})
@@ -334,6 +382,66 @@ export function ScoreDrawer({ vulnerability, onUpdated }: ScoreDrawerProps) {
           </form>
         )}
       </div>
+
+      {vulnerability.decision_snapshot && (
+        <div className="border-t border-[#E5E7EB] pt-3">
+          <div className="text-xs font-semibold text-[#374151]">
+            BOD 26-04 SSVC Decision Snapshot
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <div className="rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5">
+              <div className="text-[11px] text-[#6B7280]">Exposure</div>
+              <div className="font-mono font-semibold text-[#111827]">
+                {vulnerability.decision_snapshot.exposure}
+              </div>
+            </div>
+            <div className="rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5">
+              <div className="text-[11px] text-[#6B7280]">Exploitation</div>
+              <div className="font-mono font-semibold text-[#111827]">
+                {vulnerability.decision_snapshot.exploitation}
+              </div>
+            </div>
+            <div className="rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5">
+              <div className="text-[11px] text-[#6B7280]">Automatability</div>
+              <div className="font-mono font-semibold text-[#111827]">
+                {vulnerability.decision_snapshot.automatability}
+              </div>
+            </div>
+            <div className="rounded border border-[#E5E7EB] bg-white px-2.5 py-1.5">
+              <div className="text-[11px] text-[#6B7280]">Tech Impact</div>
+              <div className="font-mono font-semibold text-[#111827]">
+                {vulnerability.decision_snapshot.technical_impact}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {vulnerability.tier_history && vulnerability.tier_history.length > 0 && (
+        <div className="border-t border-[#E5E7EB] pt-3">
+          <div className="text-xs font-semibold text-[#374151]">
+            SSVC Escalation Audit Trail ({vulnerability.tier_history.length})
+          </div>
+          <ul className="mt-2 space-y-1.5 text-xs">
+            {vulnerability.tier_history.map((ev, idx) => (
+              <li
+                key={`${ev.timestamp}-${idx}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#E5E7EB] bg-white px-3 py-1.5"
+              >
+                <span className="font-mono text-[#111827]">
+                  {ev.previous_ssvc} → <strong>{ev.new_ssvc}</strong>{" "}
+                  <span className="text-[#6B7280]">
+                    ({ev.previous_risk_score.toFixed(1)} → {ev.new_risk_score.toFixed(1)})
+                  </span>
+                </span>
+                <span className="text-[11px] text-[#4B5563]">
+                  {ev.trigger_reason} · {formatTimestamp(ev.timestamp)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
