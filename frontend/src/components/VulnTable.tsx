@@ -1,6 +1,8 @@
 "use client";
 
-import { ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronRight, ShieldAlert } from "lucide-react";
 import {
   SEVERITY_STYLES,
   SSVC_STYLES,
@@ -13,7 +15,6 @@ interface VulnTableProps {
   vulnerabilities: VulnerabilityResponse[];
   loading: boolean;
   updatingId: string | null;
-  onSelectVuln: (vuln: VulnerabilityResponse) => void;
   onStatusChange: (id: string, status: VulnStatus) => void;
 }
 
@@ -21,13 +22,15 @@ function getSlaBadge(vuln: VulnerabilityResponse): { label: string; style: strin
   if (vuln.status === "Fixed") {
     return {
       label: "Resolved",
-      style: "border-[#D9DEE7] bg-[#F3F4F6] text-[#4B5563]",
+      style:
+        "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300",
     };
   }
   if (vuln.status === "False Positive") {
     return {
       label: "Suppressed",
-      style: "border-[#D9DEE7] bg-[#F3F4F6] text-[#4B5563]",
+      style:
+        "border-slate-200 bg-slate-100 text-slate-600 dark:border-zinc-700 dark:bg-slate-800 dark:text-slate-300",
     };
   }
 
@@ -43,18 +46,21 @@ function getSlaBadge(vuln: VulnerabilityResponse): { label: string; style: strin
   if (daysLeft < 0) {
     return {
       label: `Overdue (${Math.abs(daysLeft)}d)`,
-      style: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+      style:
+        "border-red-200 bg-red-50 text-red-700 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300",
     };
   }
   if (daysLeft <= 3) {
     return {
       label: `${daysLeft}d left`,
-      style: "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
+      style:
+        "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/50 dark:text-amber-300",
     };
   }
   return {
     label: `${daysLeft}d left`,
-    style: "border-[#D9DEE7] bg-[#F8FAFC] text-[#374151]",
+    style:
+      "border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-slate-800 dark:text-slate-300",
   };
 }
 
@@ -62,24 +68,24 @@ export function VulnTable({
   vulnerabilities,
   loading,
   updatingId,
-  onSelectVuln,
   onStatusChange,
 }: VulnTableProps) {
+  const router = useRouter();
   const sorted = [...vulnerabilities].sort(
     (a, b) => b.risk_score - a.risk_score
   );
 
   if (loading) {
     return (
-      <div className="divide-y divide-[#E5E7EB] bg-white">
+      <div className="divide-y divide-slate-200 bg-white dark:divide-zinc-800 dark:bg-[#0a0a0a]">
         {Array.from({ length: 4 }).map((_, idx) => (
           <div key={idx} className="flex items-center gap-4 px-5 py-4">
-            <div className="h-6 w-14 animate-pulse rounded bg-[#E5E7EB]" />
+            <div className="h-6 w-14 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
             <div className="flex-1 space-y-2">
-              <div className="h-4 w-1/3 animate-pulse rounded bg-[#E5E7EB]" />
-              <div className="h-3 w-1/4 animate-pulse rounded bg-[#F3F4F6]" />
+              <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="h-3 w-1/4 animate-pulse rounded bg-slate-100 dark:bg-slate-800/60" />
             </div>
-            <div className="h-6 w-24 animate-pulse rounded bg-[#E5E7EB]" />
+            <div className="h-6 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
           </div>
         ))}
       </div>
@@ -88,23 +94,30 @@ export function VulnTable({
 
   if (sorted.length === 0) {
     return (
-      <div className="bg-white px-6 py-12 text-center">
-        <p className="text-sm font-medium text-[#111827]">
-          No vulnerabilities in this bucket
+      <div className="bg-white px-6 py-12 text-center dark:bg-[#0a0a0a]">
+        <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+          No vulnerabilities match the current filters
         </p>
-        <p className="mt-1 text-xs text-[#6B7280]">
-          Ingest a scanner report above or switch confidence tabs to inspect other findings.
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+          Adjust your filters, switch confidence tabs, or ingest a new scan on{" "}
+          <Link
+            href="/ingest"
+            className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          >
+            Scans &amp; Ingestion
+          </Link>
+          .
         </p>
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto bg-white">
-      <table className="min-w-full divide-y divide-[#D9DEE7] text-left text-sm">
-        <thead className="bg-[#FAFBFD] text-xs font-medium text-[#4B5563]">
+    <div className="overflow-x-auto bg-white dark:bg-[#0a0a0a]">
+      <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-zinc-800">
+        <thead className="bg-slate-50 text-xs font-medium text-slate-600 dark:bg-black/70 dark:text-slate-400">
           <tr>
-            <th scope="col" className="w-28 px-4 py-3">
+            <th scope="col" className="w-32 px-4 py-3">
               Risk Score
             </th>
             <th scope="col" className="px-4 py-3">
@@ -122,34 +135,39 @@ export function VulnTable({
             <th scope="col" className="w-40 px-4 py-3">
               Status
             </th>
+            <th scope="col" className="w-8 px-2 py-3">
+              <span className="sr-only">Open detail</span>
+            </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#E5E7EB]">
+        <tbody className="divide-y divide-slate-200 dark:divide-zinc-800">
           {sorted.map((vuln) => {
             const isUpdating = updatingId === vuln.id;
+            const detailHref = `/vulnerabilities/${encodeURIComponent(vuln.id)}`;
+            const sla = getSlaBadge(vuln);
 
             return (
               <tr
                 key={vuln.id}
                 tabIndex={0}
-                onClick={() => onSelectVuln(vuln)}
+                onClick={() => router.push(detailHref)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onSelectVuln(vuln);
+                    router.push(detailHref);
                   }
                 }}
-                className="cursor-pointer transition-colors hover:bg-[#F8FAFC] focus:outline-none focus-visible:bg-[#EFF6FF] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0F4C81]"
+                className="group cursor-pointer transition-colors hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 dark:hover:bg-slate-800/50 dark:focus-visible:bg-slate-800/50"
               >
                 <td className="px-4 py-3.5 align-top">
                   <div className="flex flex-col items-start gap-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-base font-semibold text-[#111827] tabular-nums">
+                      <span className="font-mono text-base font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                         {vuln.risk_score.toFixed(1)}
                       </span>
                       {vuln.ssvc_decision && (
                         <span
-                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                          className={`inline-flex items-center whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold ${
                             SSVC_STYLES[vuln.ssvc_decision]
                           }`}
                         >
@@ -158,30 +176,29 @@ export function VulnTable({
                       )}
                     </div>
                     <span
-                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex items-center whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] leading-none font-semibold ${
                         SEVERITY_STYLES[vuln.severity]
                       }`}
                     >
                       {vuln.severity}
                     </span>
-                    {(() => {
-                      const sla = getSlaBadge(vuln);
-                      return (
-                        <span
-                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${sla.style}`}
-                        >
-                          {sla.label}
-                        </span>
-                      );
-                    })()}
+                    <span
+                      className={`inline-flex items-center whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] leading-none font-medium tabular-nums ${sla.style}`}
+                    >
+                      {sla.label}
+                    </span>
                   </div>
                 </td>
 
                 <td className="max-w-md px-4 py-3.5 align-top">
-                  <div className="font-medium text-[#111827]">
+                  <Link
+                    href={detailHref}
+                    onClick={(e) => e.stopPropagation()}
+                    className="font-medium text-slate-900 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-indigo-400"
+                  >
                     {vuln.title}
-                  </div>
-                  <div className="mt-1 truncate font-mono text-xs text-[#4B5563]">
+                  </Link>
+                  <div className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                     {vuln.host}
                     {vuln.normalized_path}
                   </div>
@@ -190,21 +207,21 @@ export function VulnTable({
                 <td className="px-4 py-3.5 align-top">
                   <div className="flex flex-col items-start gap-1">
                     {vuln.cve_id ? (
-                      <span className="font-mono text-xs font-medium text-[#111827]">
+                      <span className="whitespace-nowrap font-mono text-xs font-medium text-slate-800 dark:text-slate-200">
                         {vuln.cve_id}
                       </span>
                     ) : null}
                     {vuln.cwe_id ? (
-                      <span className="font-mono text-xs text-[#4B5563]">
+                      <span className="whitespace-nowrap font-mono text-xs text-slate-500 dark:text-slate-400">
                         {vuln.cwe_id}
                       </span>
                     ) : null}
                     {!vuln.cve_id && !vuln.cwe_id ? (
-                      <span className="text-xs text-[#9CA3AF]">—</span>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
                     ) : null}
                     {vuln.in_cisa_kev && (
-                      <span className="inline-flex items-center gap-1 rounded border border-[#FECACA] bg-[#FEF2F2] px-1.5 py-0.5 text-[11px] font-semibold text-[#B91C1C]">
-                        <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] leading-none font-semibold text-red-700 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300">
+                        <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
                         CISA KEV
                       </span>
                     )}
@@ -216,7 +233,7 @@ export function VulnTable({
                     {vuln.sources.map((src) => (
                       <span
                         key={src}
-                        className="inline-flex items-center rounded border border-[#D9DEE7] bg-[#F6F7F9] px-2 py-0.5 text-xs font-medium text-[#374151]"
+                        className="inline-flex items-center whitespace-nowrap rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-slate-800 dark:text-slate-300"
                       >
                         {formatToolName(src)}
                       </span>
@@ -225,9 +242,15 @@ export function VulnTable({
                 </td>
 
                 <td className="px-4 py-3.5 align-top">
-                  <span className="font-mono text-sm font-medium text-[#111827] tabular-nums">
+                  <div className="font-mono text-sm font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                     {vuln.confidence_score}%
-                  </span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-16 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500"
+                      style={{ width: `${Math.min(100, vuln.confidence_score)}%` }}
+                    />
+                  </div>
                 </td>
 
                 <td
@@ -235,17 +258,20 @@ export function VulnTable({
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => e.stopPropagation()}
                 >
-                  <label className="sr-only" htmlFor={`status-${vuln.id}`}>
+                  <label htmlFor={`status-${vuln.id}`} className="sr-only">
                     Status for {vuln.title}
                   </label>
                   <select
                     id={`status-${vuln.id}`}
                     value={vuln.status}
                     disabled={isUpdating}
-                    onChange={(e) =>
-                      onStatusChange(vuln.id, e.target.value as VulnStatus)
-                    }
-                    className="block w-full rounded border border-[#D9DEE7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#0F4C81] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] disabled:cursor-wait disabled:opacity-60"
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      e.stopPropagation();
+                      onStatusChange(vuln.id, e.target.value as VulnStatus);
+                    }}
+                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-100"
                   >
                     {VULN_STATUSES.map((status) => (
                       <option key={status} value={status}>
@@ -253,6 +279,13 @@ export function VulnTable({
                       </option>
                     ))}
                   </select>
+                </td>
+
+                <td className="px-2 py-3.5 align-middle text-right">
+                  <ChevronRight
+                    className="h-4 w-4 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-indigo-500 dark:text-slate-600 dark:group-hover:text-indigo-400"
+                    aria-hidden="true"
+                  />
                 </td>
               </tr>
             );

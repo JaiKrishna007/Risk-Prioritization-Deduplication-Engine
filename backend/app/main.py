@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
@@ -109,6 +109,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],
 )
 
 app.include_router(ingest.router)
@@ -121,3 +122,20 @@ app.include_router(metrics.router)
 async def health_check() -> dict[str, str]:
     """Basic readiness check."""
     return {"status": "ok"}
+
+
+@app.get("/healthz", tags=["health"])
+async def healthz() -> dict[str, str]:
+    """Liveness probe indicating the FastAPI process is alive."""
+    return {"status": "alive"}
+
+
+@app.get("/readyz", tags=["health"])
+async def readyz() -> dict[str, str]:
+    """Readiness probe verifying MongoDB connectivity."""
+    try:
+        db = get_db()
+        await db.command("ping")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"MongoDB not ready: {exc}") from exc
+    return {"status": "ready"}

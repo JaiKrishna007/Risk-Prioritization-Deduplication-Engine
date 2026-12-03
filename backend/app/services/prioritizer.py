@@ -127,7 +127,8 @@ def evaluate_bod2604_ssvc(
 
     if in_cisa_kev or (
         exploitation == "active"
-        and (norm_exposure == "public" or severity in {"CRITICAL", "HIGH"} or norm_auto == "yes")
+        and norm_exposure == "public"
+        and (severity in {"CRITICAL", "HIGH"} or norm_auto == "yes")
     ):
         decision: SSVCDecision = "Act"
     elif epss_score >= 0.20 or (

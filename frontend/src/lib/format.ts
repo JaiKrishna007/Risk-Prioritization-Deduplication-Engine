@@ -1,10 +1,14 @@
-import type {
-  AssetCriticality,
-  AssetExposure,
-  SeverityLevel,
-  SsvcDecision,
-  VulnStatus,
-} from "./types";
+import type { SeverityLevel, SsvcDecision, VulnStatus } from "@/lib/types";
+
+export const SEVERITY_STYLES: Record<SeverityLevel, string> = {
+  CRITICAL:
+    "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900/70",
+  HIGH: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-900/70",
+  MEDIUM:
+    "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900/70",
+  LOW: "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900/70",
+  INFO: "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-zinc-700",
+};
 
 export const VULN_STATUSES: VulnStatus[] = [
   "Open",
@@ -13,28 +17,17 @@ export const VULN_STATUSES: VulnStatus[] = [
   "Fixed",
 ];
 
-export const ASSET_EXPOSURES: AssetExposure[] = ["public", "internal"];
-
-export const ASSET_CRITICALITIES: AssetCriticality[] = [
-  "critical",
-  "high",
-  "medium",
-  "low",
-];
-
-export const SEVERITY_STYLES: Record<SeverityLevel, string> = {
-  CRITICAL: "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]",
-  HIGH: "border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]",
-  MEDIUM: "border-[#FEF08A] bg-[#FEFCE8] text-[#A16207]",
-  LOW: "border-[#E5E7EB] bg-[#F3F4F6] text-[#374151]",
-  INFO: "border-[#E5E7EB] bg-[#F9FAFB] text-[#4B5563]",
-};
+export const ASSET_EXPOSURES = ["public", "internal"] as const;
+export const ASSET_CRITICALITIES = ["critical", "high", "medium", "low"] as const;
 
 export const SSVC_STYLES: Record<SsvcDecision, string> = {
-  Act: "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]",
-  Attend: "border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]",
-  "Track*": "border-[#FEF08A] bg-[#FEFCE8] text-[#A16207]",
-  Track: "border-[#D9DEE7] bg-[#F3F4F6] text-[#374151]",
+  Act: "bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900/70",
+  Attend:
+    "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-900/70",
+  "Track*":
+    "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-900/70",
+  Track:
+    "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-zinc-700",
 };
 
 export const SSVC_DEFAULT_SLA_DAYS: Record<SsvcDecision, number> = {
@@ -44,23 +37,24 @@ export const SSVC_DEFAULT_SLA_DAYS: Record<SsvcDecision, number> = {
   Track: 60,
 };
 
-const TOOL_LABELS: Record<string, string> = {
-  zap: "OWASP ZAP",
-  nuclei: "Nuclei",
-  trivy: "Trivy",
-  sarif: "Semgrep SARIF",
-};
-
 export function formatToolName(tool: string): string {
-  const key = tool.toLowerCase();
-  return TOOL_LABELS[key] ?? tool;
+  switch (tool.toLowerCase()) {
+    case "zap":
+      return "OWASP ZAP";
+    case "nuclei":
+      return "Nuclei";
+    case "trivy":
+      return "Trivy";
+    case "sarif":
+      return "Semgrep SARIF";
+    default:
+      return tool;
+  }
 }
 
 export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
+  if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "short",
@@ -68,4 +62,13 @@ export function formatTimestamp(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  const mb = kb / 1024;
+  return `${mb.toFixed(1)} MB`;
 }

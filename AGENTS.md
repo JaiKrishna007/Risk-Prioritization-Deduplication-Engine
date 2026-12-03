@@ -170,12 +170,14 @@ $$\text{Risk Score} = (0.35 \times \text{CVSS}_{\text{norm}}) + (0.30 \times \te
 
 ---
 
-## 8. Core Frontend Requirements (Next.js)
-1. **Top KPI Bar:** Raw Alerts Ingested, Unique Vulnerabilities, Noise Reduction %, Confirmed Count.
-2. **Upload Panel:** File input + scanner selector (`OWASP ZAP`, `Nuclei`, `Trivy`, `Semgrep SARIF`) posting to `/api/ingest`.
-3. **Bucket Tabs:** `Confirmed`, `Needs Review`, and `Likely False Positive`.
-4. **Ranked Table:** Sorted by `risk_score` descending; displays Title, Host/Path, CVE/CWE, Source Badges, Risk Score, Confidence, and Status dropdown.
-5. **Detail View:** Clicking a row shows description, merged scanner sources, occurrence count, and all evidence snippets.
+## 8. Core Frontend Requirements (Next.js App Router Multi-Page Console)
+- **Dark-Mode Enterprise `AppShell`:** Persistent left sidebar + responsive mobile drawer, top context bar with breadcrumb, quick Threat Spike shortcut, global Auto-Escalation Alert Banner, and `ConsoleContext` (`refreshMetrics()` for instant sidebar badge sync).
+- **5 Dedicated Routes:**
+  1. `/` — **Overview:** `KpiBar` + SSVC Tier Distribution, Priority Action Spotlight (top 5 `Act` findings), and `EvalMetricsCard`.
+  2. `/vulnerabilities` — **Findings Queue:** URL-synced filters (`confidence_bucket`, `ssvc_decision`, `status`, `host`, search), `BucketTabs` (`Confirmed`, `Needs Review`, `Likely False Positive`), and `VulnTable` with SLA badges & inline status updates.
+  3. `/vulnerabilities/[id]` — **Finding Detail & Audit Page:** Deep-linkable view (with graceful `404` "Finding Not Found" state), merged sources/evidence, BOD 26-04 Decision Snapshot, `tier_history[]` audit trail, Triage & OpenVEX controls, Active HTTP Probe, and Developer Remediation Assistant.
+  4. `/ingest` — **Scans & Ingestion:** `UploadPanel`, Load Demo Scans, Scanner Health Warning Banner, and Recent Ingestion History (`GET /api/scan-runs`).
+  5. `/assets` — **Assets, Simulator & Exports:** Asset Inventory + Register Asset form, `WhatIfPanel` + Threat Spike Simulator (with Reset Overrides), and Compliance Exports (OpenVEX v0.2.0 JSON, CSV, GitHub Issue, Printable PDF).
 
 ---
 

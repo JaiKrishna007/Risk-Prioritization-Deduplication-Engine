@@ -36,7 +36,7 @@ async def compute_metrics(db: AsyncIOMotorDatabase) -> MetricsResponse:
 
     if total_raw_alerts > 0:
         reduction = ((total_raw_alerts - total_unique) / total_raw_alerts) * 100.0
-        noise_reduction_pct = round(max(0.0, reduction), 2)
+        noise_reduction_pct = round(max(0.0, reduction), 1)
     else:
         noise_reduction_pct = 0.0
 

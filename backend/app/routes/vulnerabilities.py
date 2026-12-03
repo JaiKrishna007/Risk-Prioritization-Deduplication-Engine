@@ -121,16 +121,28 @@ def _build_vuln_query(
 
 @router.get("", response_model=list[VulnerabilityResponse])
 async def list_vulnerabilities(
+    response: Response,
     confidence_bucket: ConfidenceBucket | None = Query(default=None),
     status: VulnStatus | None = Query(default=None),
     host: str | None = Query(default=None),
     ssvc_decision: SSVCDecision | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
 ) -> list[VulnerabilityResponse]:
     """List vulnerabilities filtered by bucket, status, host, or SSVC decision, sorted by risk_score desc."""
     query = _build_vuln_query(confidence_bucket, status, host, ssvc_decision)
     db = get_db()
-    cursor = db["vulnerabilities"].find(query).sort("risk_score", DESCENDING)
-    docs = await cursor.to_list(length=1000)
+    total_count = await db["vulnerabilities"].count_documents(query)
+    response.headers["X-Total-Count"] = str(total_count)
+
+    cursor = (
+        db["vulnerabilities"]
+        .find(query)
+        .sort("risk_score", DESCENDING)
+        .skip(offset)
+        .limit(limit)
+    )
+    docs = await cursor.to_list(length=limit)
     return [_doc_to_response(doc) for doc in docs]
 
 

@@ -106,6 +106,7 @@ def normalize_scan(
 - **4-Variable BOD 26-04 SSVC & `decision_snapshot`:** `prioritizer.py` evaluates Exposure, Exploitation, Automatability (`fallback_data/vulnrichment_snapshot.json`), and Technical Impact (`total` / `partial`), storing an immutable `decision_snapshot` and `sla_due_at` (`first_seen + sla_days`).
 - **OpenVEX v0.2.0 Export (`GET /api/export/openvex`):** Emits OpenVEX statements from triaged vulnerabilities (`not_affected`, `fixed`, `affected`, `under_investigation`), including `justification` strictly when `status == "not_affected"`.
 - **Developer Remediation Assistant (`POST /api/vulnerabilities/{id}/remediation-brief`):** Generates a structured Root Cause, Merged Evidence Summary, Fix Steps, and Verification Checklist using `GEMINI_API_KEY`/`OPENAI_API_KEY` when configured, or a deterministic offline template fallback otherwise.
+- **5-Route Enterprise Frontend (`frontend/src/app/`):** Persistent dark-mode `AppShell` + `ConsoleContext` (`refreshMetrics()`) serving `/` (Overview), `/vulnerabilities` (URL-synced Findings Queue), `/vulnerabilities/[id]` (Deep-linkable Detail & Audit), `/ingest` (Upload + `GET /api/scan-runs` History), and `/assets` (Inventory, What-If/Threat Spike Simulator, OpenVEX/CSV/Printable PDF Exports).
 
 ## 8. Future Scope (Documentation Only — Not Implemented)
 1. **Code Reachability Analysis:** Static call-graph analysis to verify whether vulnerable library functions are reachable from application entrypoints.

@@ -22,6 +22,20 @@ _ZAP_RISK_CODE_MAP: dict[str, str] = {
 
 _ZAP_LOW_CONFIDENCE_VALUES = {"low", "1", "0", "false positive"}
 
+_ZAP_PLUGIN_CWE_FALLBACK: dict[str, str] = {
+    "40012": "CWE-79",  # Cross Site Scripting (Reflected)
+    "40014": "CWE-79",  # Cross Site Scripting (Persistent)
+    "40016": "CWE-79",  # Cross Site Scripting (Persistent) - Prime
+    "40017": "CWE-79",  # Cross Site Scripting (Persistent) - Spider
+    "40018": "CWE-89",  # SQL Injection
+}
+
+_ZAP_TITLE_CWE_FALLBACK: dict[str, str] = {
+    "cross site scripting (reflected)": "CWE-79",
+    "cross site scripting (persistent)": "CWE-79",
+    "cross site scripting (dom based)": "CWE-79",
+}
+
 
 def _strip_html(text: str) -> str:
     """Remove HTML tags from ZAP description text and collapse whitespace."""
@@ -119,6 +133,10 @@ class ZapParser(BaseParser):
         cwe_id: str | None = None
         if raw_cwe and raw_cwe not in {"-1", "0"}:
             cwe_id = raw_cwe if raw_cwe.upper().startswith("CWE-") else f"CWE-{raw_cwe}"
+        elif plugin_id is not None and str(plugin_id).strip() in _ZAP_PLUGIN_CWE_FALLBACK:
+            cwe_id = _ZAP_PLUGIN_CWE_FALLBACK[str(plugin_id).strip()]
+        elif title.lower() in _ZAP_TITLE_CWE_FALLBACK:
+            cwe_id = _ZAP_TITLE_CWE_FALLBACK[title.lower()]
 
         description = _strip_html(str(alert.get("desc") or ""))
         severity = _extract_zap_severity(alert)

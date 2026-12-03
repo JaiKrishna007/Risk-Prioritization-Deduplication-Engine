@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.config import REPO_ROOT
@@ -14,6 +14,8 @@ from app.services.enrichment import enrich_cves
 from app.services.normalizer import canonicalize_host, normalize_scan
 
 router = APIRouter(prefix="/api", tags=["ingest"])
+
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 
 _DEMO_SCANS: list[tuple[str, str]] = [
     ("zap", "zap_report.json"),
@@ -60,6 +62,7 @@ async def _ingest_single_scan(
     tool: str,
     raw_bytes: bytes,
     host_override: str | None = None,
+    filename: str | None = None,
 ) -> tuple[str, DeduplicationResult, str | None]:
     """Normalize, enrich, deduplicate, and record a single scan_run document."""
     if not raw_bytes or not raw_bytes.strip():
@@ -93,6 +96,8 @@ async def _ingest_single_scan(
     else:
         target_hosts = []
 
+    target_host = canonical_host or (target_hosts[0] if target_hosts else None)
+
     scan_id = str(uuid4())
     scan_run = ScanRunInDB(
         scan_id=scan_id,
@@ -103,6 +108,8 @@ async def _ingest_single_scan(
         merged_duplicate_count=dedup_result.merged_duplicate_count,
         suppressed_count=dedup_result.suppressed_count,
         status="success",
+        target_host=target_host,
+        filename=filename,
         target_hosts=target_hosts,
     )
     await db["scan_runs"].insert_one(scan_run.model_dump())
@@ -116,7 +123,12 @@ async def ingest_scan(
     file: UploadFile = File(...),
 ) -> IngestResponse:
     """Ingest a raw scanner report, normalize, enrich, deduplicate, and persist."""
-    raw_bytes = await file.read()
+    if file.size is not None and file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds 25 MB upload limit.")
+
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds 25 MB upload limit.")
     if not raw_bytes or not raw_bytes.strip():
         raise HTTPException(status_code=400, detail="Uploaded scan file is empty.")
 
@@ -128,6 +140,7 @@ async def ingest_scan(
             tool=tool,
             raw_bytes=raw_bytes,
             host_override=host,
+            filename=file.filename,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -168,6 +181,7 @@ async def load_demo_scans() -> IngestResponse:
                 tool=tool,
                 raw_bytes=raw_bytes,
                 host_override="localhost:3000" if tool == "sarif" else None,
+                filename=filename,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -185,3 +199,30 @@ async def load_demo_scans() -> IngestResponse:
         merged_duplicate_count=total_merged,
         suppressed_count=total_suppressed,
     )
+
+
+@router.get("/scan-runs", response_model=list[ScanRunInDB])
+async def list_scan_runs(
+    response: Response,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    tool: str | None = Query(default=None),
+) -> list[ScanRunInDB]:
+    """Return recent scan ingestion audit logs sorted by ingested_at descending."""
+    db = get_db()
+    query: dict[str, object] = {}
+    if tool is not None and tool.strip():
+        query["source_tool"] = tool.strip().lower()
+
+    total_count = await db["scan_runs"].count_documents(query)
+    response.headers["X-Total-Count"] = str(total_count)
+
+    docs = (
+        await db["scan_runs"]
+        .find(query, {"_id": 0})
+        .sort("ingested_at", -1)
+        .skip(offset)
+        .limit(limit)
+        .to_list(length=limit)
+    )
+    return [ScanRunInDB(**doc) for doc in docs]

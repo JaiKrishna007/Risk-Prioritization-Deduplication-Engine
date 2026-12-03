@@ -278,12 +278,12 @@ export function DetailModal({
                     {copied ? "Copied" : "Copy Brief"}
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => void handleGenerateBrief()}
-                  disabled={generatingBrief}
-                  className="inline-flex items-center gap-1.5 rounded bg-[#0F4C81] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0C3E6B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C81] disabled:opacity-60"
-                >
+            <button
+              type="button"
+              onClick={() => void handleGenerateBrief()}
+              disabled={generatingBrief}
+              className="inline-flex items-center gap-1.5 rounded bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 disabled:opacity-60"
+            >
                   <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
                   {generatingBrief ? "Generating..." : "Generate Fix Brief"}
                 </button>

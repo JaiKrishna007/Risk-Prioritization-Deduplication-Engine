@@ -6,10 +6,30 @@ interface KpiBarProps {
 }
 
 const SSVC_TIERS = [
-  { key: "Act", label: "Act (3d)", dot: "bg-[#B91C1C]", text: "text-[#991B1B]" },
-  { key: "Attend", label: "Attend (14d)", dot: "bg-[#D97706]", text: "text-[#92400E]" },
-  { key: "Track*", label: "Track* (30d)", dot: "bg-[#2563EB]", text: "text-[#1E40AF]" },
-  { key: "Track", label: "Track (60d)", dot: "bg-[#6B7280]", text: "text-[#374151]" },
+  {
+    key: "Act",
+    label: "Act (3d)",
+    dot: "bg-red-600",
+    text: "text-red-700 dark:text-red-400",
+  },
+  {
+    key: "Attend",
+    label: "Attend (14d)",
+    dot: "bg-orange-500",
+    text: "text-orange-700 dark:text-orange-400",
+  },
+  {
+    key: "Track*",
+    label: "Track* (30d)",
+    dot: "bg-sky-600",
+    text: "text-sky-700 dark:text-sky-400",
+  },
+  {
+    key: "Track",
+    label: "Track (60d)",
+    dot: "bg-slate-500",
+    text: "text-slate-700 dark:text-slate-300",
+  },
 ] as const;
 
 export function KpiBar({ metrics, loading }: KpiBarProps) {
@@ -32,51 +52,56 @@ export function KpiBar({ metrics, loading }: KpiBarProps) {
       label: "Noise Reduction",
       value: metrics ? `${metrics.noise_reduction_pct.toFixed(1)}%` : "0.0%",
       hint: "Duplicates & noise collapsed",
-      accent: "text-[#0F4C81]",
+      accent: "text-indigo-600 dark:text-indigo-400",
     },
     {
       label: "Confirmed Findings",
       value: metrics ? confirmedCount.toLocaleString() : "0",
       hint: "Corroborated or KEV/EPSS prioritized",
-      accent: "text-[#047857]",
+      accent: "text-emerald-700 dark:text-emerald-400",
     },
   ];
 
   return (
     <section
       aria-label="Key deduplication metrics"
-      className="rounded-md border border-[#D9DEE7] bg-white"
+      className="rounded-md border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-[#0a0a0a]"
     >
-      <div className="grid grid-cols-1 divide-y divide-[#D9DEE7] sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+      <div className="grid grid-cols-1 divide-y divide-slate-200 dark:divide-zinc-800 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
         {items.map((item) => (
           <div key={item.label} className="px-5 py-4">
-            <div className="text-xs font-medium text-[#4B5563]">
+            <div className="text-xs font-medium text-slate-600 dark:text-slate-400">
               {item.label}
             </div>
             {loading && !metrics ? (
-              <div className="mt-2 h-8 w-24 animate-pulse rounded bg-[#E5E7EB]" />
+              <div className="mt-2 h-8 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
             ) : (
               <div
                 className={`mt-1 text-2xl font-semibold tracking-tight tabular-nums ${
-                  item.accent ?? "text-[#111827]"
+                  item.accent ?? "text-slate-900 dark:text-slate-100"
                 }`}
               >
                 {item.value}
               </div>
             )}
-            <div className="mt-1 text-xs text-[#6B7280]">{item.hint}</div>
+            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              {item.hint}
+            </div>
           </div>
         ))}
       </div>
 
-      <div className="border-t border-[#E5E7EB] bg-[#FAFBFD] px-5 py-2.5">
+      <div className="border-t border-slate-200 bg-slate-50 px-5 py-2.5 dark:border-zinc-800 dark:bg-black/60">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-medium text-[#4B5563]">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
             SSVC Tier Distribution
           </span>
           <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
             {SSVC_TIERS.map((tier) => (
-              <span key={tier.key} className={`inline-flex items-center gap-1.5 font-medium ${tier.text}`}>
+              <span
+                key={tier.key}
+                className={`inline-flex items-center gap-1.5 font-medium ${tier.text}`}
+              >
                 <span className={`h-2 w-2 rounded-full ${tier.dot}`} aria-hidden="true" />
                 {tier.label}: <strong>{ssvcCounts[tier.key] ?? 0}</strong>
               </span>
@@ -84,7 +109,7 @@ export function KpiBar({ metrics, loading }: KpiBarProps) {
           </div>
         </div>
         {totalSsvc > 0 && (
-          <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-[#E5E7EB]">
+          <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
             {SSVC_TIERS.map((tier) => {
               const count = ssvcCounts[tier.key] ?? 0;
               if (count === 0) return null;

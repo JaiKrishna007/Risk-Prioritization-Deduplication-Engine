@@ -196,7 +196,8 @@ def test_score_breakdown_sums_to_risk_score():
     "in_kev,epss,severity,exposure,expected_decision,expected_sla",
     [
         (True, 0.01, "LOW", "internal", "Act", 3),
-        (False, 0.55, "HIGH", "internal", "Act", 3),
+        (False, 0.55, "HIGH", "internal", "Attend", 14),
+        (False, 0.55, "HIGH", "public", "Act", 3),
         (False, 0.25, "MEDIUM", "internal", "Attend", 14),
         (False, 0.02, "CRITICAL", "public", "Attend", 14),
         (False, 0.01, "MEDIUM", "internal", "Track*", 30),
