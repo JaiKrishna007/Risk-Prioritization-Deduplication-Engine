@@ -1,0 +1,59 @@
+name: Security Pipeline & Release Gate
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  scan-and-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep (SARIF)
+        uses: returntocorp/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: p/default
+          generateSarif: "1"
+        env:
+          SEMGREP_SARIF_OUTPUT: semgrep.sarif
+
+      - name: Run Trivy filesystem scan (JSON)
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: json
+          output: trivy.json
+
+      - name: Push Semgrep SARIF to Risk Engine
+        if: ${{ hashFiles('semgrep.sarif') != '' }}
+        run: |
+          curl -fsS -X POST "${{ secrets.INGEST_API_URL }}/api/ingest?tool=sarif&host=payment-api" \
+            -F "file=@semgrep.sarif"
+
+      - name: Push Trivy JSON to Risk Engine
+        if: ${{ hashFiles('trivy.json') != '' }}
+        run: |
+          curl -fsS -X POST "${{ secrets.INGEST_API_URL }}/api/ingest?tool=trivy&host=payment-api" \
+            -F "file=@trivy.json"
+
+      - name: Release Gate — Block on Active SSVC Act Findings
+        run: |
+          RESPONSE=$(curl -fsS "${{ secrets.INGEST_API_URL }}/api/vulnerabilities?ssvc_decision=Act&host=payment-api")
+          ACTIVE_ACT_COUNT=$(python3 -c '
+          import json, sys
+          items = json.loads(sys.argv[1])
+          active = [v for v in items if v.get("status") not in ("Fixed", "False Positive")]
+          for v in active:
+              print(f"BLOCKER: [{v.get(\"severity\")}] {v.get(\"title\")} (status={v.get(\"status\")}, risk={v.get(\"risk_score\")})", file=sys.stderr)
+          print(len(active))
+          ' "$RESPONSE")
+          echo "Active SSVC Act findings on payment-api: ${ACTIVE_ACT_COUNT}"
+          if [ "$ACTIVE_ACT_COUNT" -gt 0 ]; then
+            echo "::error::Deployment blocked: ${ACTIVE_ACT_COUNT} active SSVC Act vulnerability(ies) found on payment-api."
+            exit 1
+          fi
