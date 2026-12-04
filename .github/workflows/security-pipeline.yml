@@ -3,13 +3,30 @@ name: Security Pipeline & Release Gate
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   scan-and-gate:
     runs-on: ubuntu-latest
+    env:
+      INGEST_API_URL: ${{ secrets.INGEST_API_URL }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run Backend Test Suite (pytest)
+        working-directory: backend
+        run: pytest -v
 
       - name: Run Semgrep (SARIF)
         uses: returntocorp/semgrep-action@v1
@@ -30,20 +47,21 @@ jobs:
           output: trivy.json
 
       - name: Push Semgrep SARIF to Risk Engine
-        if: ${{ hashFiles('semgrep.sarif') != '' }}
+        if: ${{ env.INGEST_API_URL != '' && hashFiles('semgrep.sarif') != '' }}
         run: |
-          curl -fsS -X POST "${{ secrets.INGEST_API_URL }}/api/ingest?tool=sarif&host=payment-api" \
+          curl -fsS -X POST "${INGEST_API_URL}/api/ingest?tool=sarif&host=payment-api" \
             -F "file=@semgrep.sarif"
 
       - name: Push Trivy JSON to Risk Engine
-        if: ${{ hashFiles('trivy.json') != '' }}
+        if: ${{ env.INGEST_API_URL != '' && hashFiles('trivy.json') != '' }}
         run: |
-          curl -fsS -X POST "${{ secrets.INGEST_API_URL }}/api/ingest?tool=trivy&host=payment-api" \
+          curl -fsS -X POST "${INGEST_API_URL}/api/ingest?tool=trivy&host=payment-api" \
             -F "file=@trivy.json"
 
       - name: Release Gate — Block on Active SSVC Act Findings
+        if: ${{ env.INGEST_API_URL != '' }}
         run: |
-          RESPONSE=$(curl -fsS "${{ secrets.INGEST_API_URL }}/api/vulnerabilities?ssvc_decision=Act&host=payment-api")
+          RESPONSE=$(curl -fsS "${INGEST_API_URL}/api/vulnerabilities?ssvc_decision=Act&host=payment-api")
           ACTIVE_ACT_COUNT=$(python3 -c '
           import json, sys
           items = json.loads(sys.argv[1])
@@ -57,3 +75,7 @@ jobs:
             echo "::error::Deployment blocked: ${ACTIVE_ACT_COUNT} active SSVC Act vulnerability(ies) found on payment-api."
             exit 1
           fi
+
+      - name: Remote Gate Skipped Notice
+        if: ${{ env.INGEST_API_URL == '' }}
+        run: echo "INGEST_API_URL secret not configured; remote Risk Engine push & release gate skipped (run backend/scripts/simulate_cicd_gate.py locally for demos)."
