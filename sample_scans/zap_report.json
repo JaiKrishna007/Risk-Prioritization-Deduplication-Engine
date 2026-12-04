@@ -39,7 +39,7 @@
           "confidence": "2",
           "riskdesc": "High (Medium)",
           "desc": "<p>Reflected Cross-Site Scripting occurs when user input is echoed in the response without sanitization.</p>",
-          "cweid": "-1",
+          "cweid": "79",
           "wascid": "8",
           "instances": [
             {

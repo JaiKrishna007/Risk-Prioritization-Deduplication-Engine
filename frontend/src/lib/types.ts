@@ -16,6 +16,11 @@ export type AssetExposure = "public" | "internal";
 export type AssetCriticality = "critical" | "high" | "medium" | "low";
 
 export interface ScoreBreakdown {
+  cvss_contribution?: number;
+  epss_contribution?: number;
+  kev_contribution?: number;
+  asset_contribution?: number;
+  asset_criticality_score?: number;
   cvss_component?: number;
   epss_component?: number;
   kev_component?: number;
@@ -110,6 +115,34 @@ export interface AssetResponse {
   exposure: AssetExposure;
   criticality: AssetCriticality;
 }
+
+export interface AssetCreatePayload {
+  host: string;
+  name: string;
+  exposure: AssetExposure;
+  criticality: AssetCriticality;
+}
+
+export interface ScanRunRecord {
+  scan_id: string;
+  source_tool: string;
+  ingested_at: string;
+  raw_alert_count: number;
+  new_unique_count: number;
+  merged_duplicate_count: number;
+  suppressed_count: number;
+  status: "success" | "failed";
+  target_hosts?: string[];
+  target_host?: string | null;
+  filename?: string | null;
+}
+
+export interface PaginatedResult<T> {
+  items: T[];
+  totalCount: number;
+}
+
+export type ApiHealthStatus = "online" | "fallback" | "unreachable";
 
 export interface AssetUpdate {
   name?: string;

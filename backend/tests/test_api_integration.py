@@ -114,6 +114,13 @@ async def test_ingest_validation_and_multi_scanner_dedup_metrics(async_client):
     assert sum(metrics["bucket_counts"].values()) == len(vulns)
     assert metrics["noise_reduction_pct"] >= 0.0
 
+    # Verify scan-runs history endpoint
+    runs_resp = await async_client.get("/api/scan-runs?limit=10")
+    assert runs_resp.status_code == 200
+    runs = runs_resp.json()
+    assert len(runs) == 4
+    assert all("scan_id" in r and "source_tool" in r and "ingested_at" in r for r in runs)
+
 
 @pytest.mark.asyncio
 async def test_vulnerability_detail_and_status_triage_validation(async_client):

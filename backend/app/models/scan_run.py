@@ -1,9 +1,10 @@
 """Scan ingestion audit log & metrics schemas (Frozen Checkpoint 1 Contract)."""
 
-from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.models.vulnerability import UTCDatetime
 
 ScanStatus = Literal["success", "failed"]
 
@@ -13,12 +14,14 @@ class ScanRunInDB(BaseModel):
 
     scan_id: str
     source_tool: str
-    ingested_at: datetime
+    ingested_at: UTCDatetime
     raw_alert_count: int = 0
     new_unique_count: int = 0
     merged_duplicate_count: int = 0
     suppressed_count: int = 0
     status: ScanStatus = "success"
+    target_host: str | None = None
+    filename: str | None = None
     target_hosts: list[str] = Field(default_factory=list)
 
 
@@ -47,7 +50,7 @@ class RescoreResponse(BaseModel):
     """Response schema for POST /api/rescore."""
 
     rescored_count: int
-    updated_at: datetime
+    updated_at: UTCDatetime
 
 
 class EvaluationMetricsResponse(BaseModel):

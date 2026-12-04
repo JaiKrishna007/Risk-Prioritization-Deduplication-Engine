@@ -1,4 +1,6 @@
 import type {
+  ApiHealthStatus,
+  AssetCreatePayload,
   AssetResponse,
   AssetUpdate,
   ConfidenceBucket,
@@ -6,9 +8,12 @@ import type {
   EvaluationMetricsResponse,
   IngestResponse,
   MetricsResponse,
+  PaginatedResult,
   RemediationBriefResponse,
   RescoreResponse,
+  ScanRunRecord,
   ScannerTool,
+  SsvcDecision,
   ThreatSpikeResponse,
   TriageRequest,
   VulnerabilityResponse,
@@ -60,6 +65,44 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+async function requestPaginated<T>(
+  url: string
+): Promise<PaginatedResult<T>> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    const message = await parseErrorMessage(res);
+    throw new ApiError(message, res.status);
+  }
+  const items = (await res.json()) as T[];
+  const rawHeader = res.headers.get("X-Total-Count");
+  const parsedTotal = rawHeader !== null ? Number.parseInt(rawHeader, 10) : NaN;
+  const totalCount =
+    Number.isFinite(parsedTotal) && parsedTotal >= 0
+      ? parsedTotal
+      : items.length;
+  return { items, totalCount };
+}
+
+export async function checkApiHealth(): Promise<ApiHealthStatus> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/readyz`, { cache: "no-store" });
+    if (!res.ok) {
+      return "unreachable";
+    }
+    const data = (await res.json()) as {
+      status?: string;
+      mode?: string;
+      offline_fallback?: boolean;
+    };
+    if (data.offline_fallback || data.mode === "fallback") {
+      return "fallback";
+    }
+    return "online";
+  } catch {
+    return "unreachable";
+  }
+}
+
 export async function fetchMetrics(): Promise<MetricsResponse> {
   return requestJson<MetricsResponse>(`${API_BASE_URL}/api/metrics`);
 }
@@ -72,16 +115,20 @@ export async function fetchEvaluationMetrics(): Promise<EvaluationMetricsRespons
 
 export interface FetchVulnerabilitiesParams {
   confidence_bucket?: ConfidenceBucket;
+  ssvc_decision?: SsvcDecision;
   status?: VulnStatus;
   host?: string;
+  limit?: number;
+  offset?: number;
 }
 
-export async function fetchVulnerabilities(
-  params?: FetchVulnerabilitiesParams
-): Promise<VulnerabilityResponse[]> {
+function buildVulnerabilitiesUrl(params?: FetchVulnerabilitiesParams): string {
   const search = new URLSearchParams();
   if (params?.confidence_bucket) {
     search.set("confidence_bucket", params.confidence_bucket);
+  }
+  if (params?.ssvc_decision) {
+    search.set("ssvc_decision", params.ssvc_decision);
   }
   if (params?.status) {
     search.set("status", params.status);
@@ -89,9 +136,26 @@ export async function fetchVulnerabilities(
   if (params?.host) {
     search.set("host", params.host);
   }
+  if (typeof params?.limit === "number") {
+    search.set("limit", String(params.limit));
+  }
+  if (typeof params?.offset === "number") {
+    search.set("offset", String(params.offset));
+  }
   const qs = search.toString();
-  const url = `${API_BASE_URL}/api/vulnerabilities${qs ? `?${qs}` : ""}`;
-  return requestJson<VulnerabilityResponse[]>(url);
+  return `${API_BASE_URL}/api/vulnerabilities${qs ? `?${qs}` : ""}`;
+}
+
+export async function fetchVulnerabilities(
+  params?: FetchVulnerabilitiesParams
+): Promise<VulnerabilityResponse[]> {
+  return requestJson<VulnerabilityResponse[]>(buildVulnerabilitiesUrl(params));
+}
+
+export async function fetchVulnerabilitiesPage(
+  params?: FetchVulnerabilitiesParams
+): Promise<PaginatedResult<VulnerabilityResponse>> {
+  return requestPaginated<VulnerabilityResponse>(buildVulnerabilitiesUrl(params));
 }
 
 export async function fetchVulnerabilityById(
@@ -170,6 +234,44 @@ export async function ingestScan(
 
 export async function fetchAssets(): Promise<AssetResponse[]> {
   return requestJson<AssetResponse[]>(`${API_BASE_URL}/api/assets`);
+}
+
+export async function createAsset(
+  payload: AssetCreatePayload
+): Promise<AssetResponse> {
+  return requestJson<AssetResponse>(`${API_BASE_URL}/api/assets`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface FetchScanRunsParams {
+  limit?: number;
+  offset?: number;
+  source_tool?: string;
+}
+
+function buildScanRunsUrl(params?: FetchScanRunsParams): string {
+  const search = new URLSearchParams();
+  search.set("limit", String(params?.limit ?? 50));
+  if (typeof params?.offset === "number") {
+    search.set("offset", String(params.offset));
+  }
+  if (params?.source_tool) {
+    search.set("source_tool", params.source_tool);
+  }
+  return `${API_BASE_URL}/api/scan-runs?${search.toString()}`;
+}
+
+export async function fetchScanRuns(limit = 50): Promise<ScanRunRecord[]> {
+  return requestJson<ScanRunRecord[]>(buildScanRunsUrl({ limit }));
+}
+
+export async function fetchScanRunsPage(
+  params?: FetchScanRunsParams
+): Promise<PaginatedResult<ScanRunRecord>> {
+  return requestPaginated<ScanRunRecord>(buildScanRunsUrl(params));
 }
 
 export async function updateAsset(

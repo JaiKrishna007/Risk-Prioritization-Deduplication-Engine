@@ -1,6 +1,6 @@
 {
   "dataset_name": "phase2_juice_shop_labeled_eval",
-  "description": "Ground-truth labels aligned with sample_scans/ for Recall & FP Reduction evaluation.",
+  "description": "Ground-truth labeled evaluation dataset (33 findings) aligned with sample_scans/ for Recall, Precision, and FP Reduction evaluation.",
   "items": [
     {
       "host": "localhost:3000",
@@ -72,6 +72,198 @@
       "cve_id": null,
       "cwe_id": "CWE-1333",
       "title": "Non-literal RegExp constructor argument",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/rest/user/login",
+      "cve_id": null,
+      "cwe_id": "CWE-1021",
+      "title": "Missing Anti-clickjacking Header",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/assets/public/vendor.js",
+      "cve_id": null,
+      "cwe_id": "CWE-693",
+      "title": "X-Content-Type-Options Header Missing",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/rest/products",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "Server Leaks Version Information via Server HTTP Response Header",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/rest/user/whoami",
+      "cve_id": null,
+      "cwe_id": "CWE-319",
+      "title": "Strict-Transport-Security Header Not Set",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/rest/user/login",
+      "cve_id": null,
+      "cwe_id": "CWE-1275",
+      "title": "Cookie without SameSite Attribute",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/rest/basket/{id}",
+      "cve_id": null,
+      "cwe_id": "CWE-1004",
+      "title": "Cookie No HttpOnly Flag",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/index.html",
+      "cve_id": null,
+      "cwe_id": "CWE-693",
+      "title": "Content Security Policy (CSP) Header Not Set",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/index.html",
+      "cve_id": null,
+      "cwe_id": "CWE-693",
+      "title": "Permissions Policy Header Not Set",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/api/Quantitys",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "Private IP Disclosure",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/index.html",
+      "cve_id": null,
+      "cwe_id": "CWE-829",
+      "title": "Cross-Domain JavaScript Source File Inclusion",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "Modern Web Application",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/rest/products/search",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "User Agent Fuzzer",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/assets/public/styles.css",
+      "cve_id": null,
+      "cwe_id": "CWE-525",
+      "title": "Re-examine Cache-control Directives",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/favicon.ico",
+      "cve_id": null,
+      "cwe_id": "CWE-525",
+      "title": "Retrieved from Cache",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "Wappalyzer Technology Detection",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/robots.txt",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "robots.txt File Disclosure",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/api-docs",
+      "cve_id": null,
+      "cwe_id": "CWE-200",
+      "title": "Swagger/OpenAPI Specification Exposed",
+      "label": "FP"
+    },
+    {
+      "host": "payment-api",
+      "normalized_path": "/health",
+      "cve_id": null,
+      "cwe_id": "CWE-295",
+      "title": "Self-Signed SSL Certificate in Internal Dev",
+      "label": "FP"
+    },
+    {
+      "host": "payment-api",
+      "normalized_path": "/api/v1/webhooks",
+      "cve_id": null,
+      "cwe_id": "CWE-326",
+      "title": "Weak TLS Cipher Suite Supported (TLS_RSA_WITH_AES_128_CBC_SHA)",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/test/unit/auth.spec.ts",
+      "cve_id": null,
+      "cwe_id": "CWE-798",
+      "title": "Hardcoded Mock API Key in Unit Test Fixture",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/test/e2e/checkout.spec.ts",
+      "cve_id": null,
+      "cwe_id": "CWE-95",
+      "title": "Dynamic eval() Usage in Test Harness",
+      "label": "FP"
+    },
+    {
+      "host": "localhost:3000",
+      "normalized_path": "/frontend/src/app/app.module.ts",
+      "cve_id": null,
+      "cwe_id": "CWE-79",
+      "title": "Insecure InnerHTML Binding in Static Template",
+      "label": "FP"
+    },
+    {
+      "host": "intern-test-vm",
+      "normalized_path": "/package-lock.json",
+      "cve_id": "CVE-2020-28469",
+      "cwe_id": "CWE-1333",
+      "title": "glob-parent Regular Expression Denial of Service (devDependency only)",
+      "label": "FP"
+    },
+    {
+      "host": "intern-test-vm",
+      "normalized_path": "/package-lock.json",
+      "cve_id": "CVE-2021-3807",
+      "cwe_id": "CWE-1333",
+      "title": "ansi-regex Inefficient Regular Expression Complexity (CLI test output only)",
       "label": "FP"
     }
   ]
